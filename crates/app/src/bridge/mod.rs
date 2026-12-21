@@ -7,9 +7,11 @@
 mod add_issue;
 mod board;
 mod connection;
+mod edit_time;
 mod log_time;
 mod log_time_summary;
 mod recovery;
+mod row_actions;
 mod suggest;
 mod tray;
 
@@ -19,6 +21,7 @@ use std::time::Duration;
 
 use jtl_core::connection::ConnectionService;
 use jtl_core::time::Clock;
+use jtl_core::tracking::entries::EntryService;
 use jtl_core::tracking::outbox::Outbox;
 use jtl_core::tracking::posting::PostService;
 use jtl_core::tracking::tasks::TaskService;
@@ -42,6 +45,8 @@ pub struct Services {
     pub timers: Arc<TimerService>,
     /// Turns time into queued worklogs.
     pub posting: Arc<PostService>,
+    /// Edits unposted entries.
+    pub entries: Arc<EntryService>,
     /// Sends queued worklogs to Jira.
     pub outbox: Arc<Outbox>,
     /// Opens links in the browser.
@@ -59,6 +64,7 @@ pub struct Context {
     tray: Weak<AppTray>,
     board: Mutex<Option<board::Snapshot>>,
     log_time: Mutex<log_time::Draft>,
+    edit_time: Mutex<edit_time::Draft>,
     interruption: Mutex<Option<Interruption>>,
     /// The current round of add-issue suggestions; a reply from an older round is dropped.
     suggest_round: AtomicU64,
@@ -106,11 +112,14 @@ pub fn attach(
         tray: tray.as_weak(),
         board: Mutex::new(None),
         log_time: Mutex::new(log_time::Draft::default()),
+        edit_time: Mutex::new(edit_time::Draft::default()),
         interruption: Mutex::new(None),
         suggest_round: AtomicU64::new(0),
     });
     connection::attach(window, &ctx);
     board::attach(window, &ctx);
+    row_actions::attach(window, &ctx);
+    edit_time::attach(window, &ctx);
     add_issue::attach(window, &ctx);
     suggest::attach(window, &ctx);
     log_time::attach(window, &ctx);

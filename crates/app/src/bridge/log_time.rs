@@ -15,7 +15,7 @@ use super::{Context, lock};
 use crate::ui::{self, AppWindow, StatusKind};
 
 /// The longest duration the hour picker shows (12 h 59 m).
-const PICKER_MAX_MINUTES: i64 = 12 * 60 + 59;
+pub(super) const PICKER_MAX_MINUTES: i64 = 12 * 60 + 59;
 /// A manual entry starts at this length.
 const DEFAULT_MANUAL_MINUTES: i64 = 30;
 
@@ -282,7 +282,7 @@ fn start_time(log_time: &ui::LogTime) -> Option<NaiveTime> {
     )
 }
 
-fn to_ui_date(date: NaiveDate) -> ui::Date {
+pub(super) fn to_ui_date(date: NaiveDate) -> ui::Date {
     ui::Date {
         year: date.year(),
         month: date.month() as i32,
@@ -290,7 +290,7 @@ fn to_ui_date(date: NaiveDate) -> ui::Date {
     }
 }
 
-fn from_ui_date(date: &ui::Date) -> Option<NaiveDate> {
+pub(super) fn from_ui_date(date: &ui::Date) -> Option<NaiveDate> {
     NaiveDate::from_ymd_opt(
         date.year,
         u32::try_from(date.month).ok()?,

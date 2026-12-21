@@ -1,4 +1,5 @@
-//! Suggestions while typing in the add-issue box: a quiet Jira search after a short pause.
+//! Suggestions while typing in the add-issue box: after a short pause, a quiet Jira search, or a
+//! lookup of the typed key or link (Jira's text search doesn't match issue keys).
 
 use std::rc::Rc;
 use std::sync::Arc;
@@ -6,11 +7,14 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use jtl_core::issue_key::IssueKey;
+use jtl_core::jira::JiraError;
+use jtl_core::tracking::tasks::TaskError;
 use slint::{ComponentHandle, ModelRc, Timer, TimerMode, VecModel};
 
 use super::Context;
 use super::add_issue::found_issue;
-use crate::ui::{self, AppWindow};
+use super::board::notice;
+use crate::ui::{self, AppWindow, StatusKind};
 
 /// How long typing must pause before a search is sent, so Jira isn't asked on every key.
 const PAUSE: Duration = Duration::from_millis(300);
@@ -33,28 +37,50 @@ pub(super) fn cancel(ctx: &Context) -> u64 {
 
 fn edited(ctx: &Arc<Context>, pause: &Timer, text: String) {
     let round = cancel(ctx);
-    // A key or a link is added directly with Enter, so there's nothing to suggest.
-    if text.chars().count() < MINIMUM_CHARS || IssueKey::find_in(&text).is_some() {
-        pause.stop();
+    let key = IssueKey::find_in(&text);
+    // Earlier suggestions were for other text; with a key, Enter must not add a stale one.
+    if text.chars().count() < MINIMUM_CHARS || key.is_some() {
         show(ctx, Vec::new());
+    }
+    if text.chars().count() < MINIMUM_CHARS {
+        pause.stop();
         return;
     }
     let ctx = ctx.clone();
     pause.start(TimerMode::SingleShot, PAUSE, move || {
-        search(&ctx, text.clone(), round)
+        search(&ctx, text.clone(), key.clone(), round)
     });
 }
 
-fn search(ctx: &Arc<Context>, text: String, round: u64) {
+fn search(ctx: &Arc<Context>, text: String, key: Option<IssueKey>, round: u64) {
     let ctx = ctx.clone();
     let runtime = ctx.services.runtime.clone();
     runtime.spawn(async move {
-        // Failures stay quiet: the user is still typing, and Enter gives the full message.
-        let found = ctx.services.tasks.search(&text).await.unwrap_or_default();
+        let tasks = &ctx.services.tasks;
+        let found = match &key {
+            Some(key) => tasks.lookup(key).await.map(|task| vec![task]),
+            None => tasks.search(&text).await,
+        };
+        // A typed key that doesn't exist is said straight away. Other failures stay quiet: the
+        // user is still typing, and Enter gives the full message.
+        let missing = match &found {
+            Err(TaskError::Jira(error @ JiraError::IssueNotFound { .. })) => {
+                Some(error.to_string())
+            }
+            _ => None,
+        };
+        let found = found.unwrap_or_default();
         let c = ctx.clone();
-        let _ = ctx.window.upgrade_in_event_loop(move |_| {
-            if c.suggest_round.load(Ordering::SeqCst) == round {
-                show(&c, found.iter().map(found_issue).collect());
+        let _ = ctx.window.upgrade_in_event_loop(move |window| {
+            if c.suggest_round.load(Ordering::SeqCst) != round {
+                return;
+            }
+            show(&c, found.iter().map(found_issue).collect());
+            if key.is_some() {
+                match missing {
+                    Some(message) => notice(&window, StatusKind::Failure, message),
+                    None => notice(&window, StatusKind::Idle, ""),
+                }
             }
         });
     });

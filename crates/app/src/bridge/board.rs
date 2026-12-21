@@ -32,8 +32,6 @@ pub(super) fn attach(window: &AppWindow, ctx: &Arc<Context>) {
     let c = ctx.clone();
     board.on_toggle(move |key| toggle(&c, &key));
     let c = ctx.clone();
-    board.on_hide(move |key| hide(&c, &key));
-    let c = ctx.clone();
     board.on_open_issue(move |key| open_issue(&c, &key));
     let c = ctx.clone();
     board.on_log_time(move |key| log_time::open(&c, Some(key.as_str())));
@@ -129,6 +127,8 @@ fn ui_row(row: &TaskRow, now: DateTime<Utc>) -> ui::TaskRow {
         elapsed: format_clock(row.elapsed_seconds(now)).into(),
         today: format_duration(row.today_seconds(now)).into(),
         unposted: format_duration(row.unposted_seconds(now)).into(),
+        can_send: row.unposted_seconds(now) > 0,
+        can_edit: row.has_entries(),
     }
 }
 
@@ -171,7 +171,7 @@ fn show_outbox(board: &ui::Board, outbox: &OutboxSummary) {
     board.set_outbox_can_retry(outbox.failed > 0);
 }
 
-fn worklogs(count: usize) -> String {
+pub(super) fn worklogs(count: usize) -> String {
     if count == 1 {
         "1 worklog".to_owned()
     } else {
@@ -202,26 +202,6 @@ pub(super) fn toggle(ctx: &Arc<Context>, key: &str) {
                     StatusKind::Failure,
                     format!("Couldn't change the timer. {error}"),
                 );
-            }
-            refresh(ctx);
-        },
-    );
-}
-
-fn hide(ctx: &Arc<Context>, key: &str) {
-    let Some(key) = IssueKey::parse(key) else {
-        return;
-    };
-    ctx.blocking(
-        move |ctx| ctx.services.tasks.hide(&key).map(|()| key),
-        |ctx, window, result| {
-            match result {
-                Ok(key) => notice(
-                    window,
-                    StatusKind::Success,
-                    format!("Hid {key}. Add it again any time."),
-                ),
-                Err(error) => notice(window, StatusKind::Failure, error.to_string()),
             }
             refresh(ctx);
         },

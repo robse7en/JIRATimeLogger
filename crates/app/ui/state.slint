@@ -17,6 +17,10 @@ export struct TaskRow {
     elapsed: string,
     today: string,
     unposted: string,
+    // Has unposted time (a running timer counts), so Send can post it.
+    can-send: bool,
+    // Has finished, unposted entries, so Edit can change them.
+    can-edit: bool,
 }
 
 // A search result in the add-issue box.
@@ -54,6 +58,10 @@ export global Board {
     callback hide(key: string);
     callback open-issue(key: string);
     callback log-time(key: string);
+    // Posts the issue's unposted time now, each day on its own date.
+    callback send(key: string);
+    // Opens Edit unposted time for the issue.
+    callback edit(key: string);
     callback set-multiple(multiple: bool);
     callback retry();
 }
@@ -88,6 +96,35 @@ export global LogTime {
     callback start-now-minus();
     callback post();
     callback save-draft();
+    callback cancel();
+}
+
+// One unposted entry in the Edit dialog. Times are picker indexes, so they can't be invalid.
+export struct EditEntry {
+    date: Date,
+    date-label: string,
+    start-hour: int,
+    start-minute: int,
+    hours: int,
+    minutes: int,
+    // Marked for deletion; applied, like every change, only on Save.
+    deleted: bool,
+    // "Timer" or "Manual".
+    origin: string,
+}
+
+// The Edit unposted time dialog.
+export global EditTime {
+    in property <bool> open;
+    in property <string> title;
+    in-out property <[EditEntry]> entries;
+    in property <string> note;
+    in property <string> error;
+    in property <bool> busy;
+
+    callback date-picked(index: int, date: Date);
+    callback toggle-delete(index: int);
+    callback save();
     callback cancel();
 }
 

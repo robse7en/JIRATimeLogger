@@ -4,12 +4,13 @@ import { Theme } from "theme.slint";
 import { StatusKind } from "components.slint";
 import { MainPage } from "main-page.slint";
 import { SettingsPage } from "settings-page.slint";
-import { Board, Category, FoundIssue, LogTime, Recovery, TaskRow } from "state.slint";
+import { Board, Category, EditEntry, EditTime, FoundIssue, LogTime, Recovery, TaskRow } from "state.slint";
 import { LogTimeDialog } from "log-time-dialog.slint";
+import { EditTimeDialog } from "edit-time-dialog.slint";
 import { RecoveryDialog } from "recovery-dialog.slint";
 import { AppTray, TrayTask } from "tray.slint";
 
-export { StatusKind, Board, Category, FoundIssue, LogTime, Recovery, TaskRow, AppTray, TrayTask }
+export { StatusKind, Board, Category, EditEntry, EditTime, FoundIssue, LogTime, Recovery, TaskRow, AppTray, TrayTask }
 
 export enum Page { main, settings }
 
@@ -48,7 +49,7 @@ export component AppWindow inherits Window {
     callback log-time();
 
     // While a dialog is open the page is left out, so Tab can only reach the dialog.
-    property <bool> dialog-open: LogTime.open || Recovery.open;
+    property <bool> dialog-open: LogTime.open || EditTime.open || Recovery.open;
 
     if root.page == Page.main && !root.dialog-open: MainPage {
         width: root.width;
@@ -94,6 +95,11 @@ export component AppWindow inherits Window {
     }
 
     if LogTime.open: LogTimeDialog {
+        width: root.width;
+        height: root.height;
+    }
+
+    if EditTime.open: EditTimeDialog {
         width: root.width;
         height: root.height;
     }

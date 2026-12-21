@@ -2,7 +2,7 @@
 
 import { Button } from "std-widgets.slint";
 import { Theme } from "theme.slint";
-import { Chip, LinkButton, TimerButton } from "components.slint";
+import { Chip, LinkButton, TimerButton, TrashButton } from "components.slint";
 import { Board, Category, TaskRow } from "state.slint";
 
 export component TaskRowView inherits Rectangle {
@@ -16,7 +16,7 @@ export component TaskRowView inherits Rectangle {
         padding-right: Theme.space-l;
         padding-top: Theme.space-s;
         padding-bottom: Theme.space-s;
-        spacing: Theme.space-m;
+        spacing: Theme.space-s;
         alignment: stretch;
 
         VerticalLayout {
@@ -77,40 +77,72 @@ export component TaskRowView inherits Rectangle {
             }
         }
 
+        // Today and Unposted stacked in one column, so the row fits the narrowest window.
         VerticalLayout {
             alignment: center;
-            width: 80px;
-            Text {
-                text: "Today";
-                color: Theme.text-muted;
-                font-size: Theme.font-caption;
-                horizontal-alignment: right;
+            width: 124px;
+            spacing: 2px;
+            HorizontalLayout {
+                alignment: end;
+                spacing: Theme.space-xs;
+                Text {
+                    text: "Today";
+                    color: Theme.text-muted;
+                    font-size: Theme.font-caption;
+                    vertical-alignment: center;
+                }
+
+                Text {
+                    text: root.task.today;
+                    color: Theme.text-primary;
+                    font-size: Theme.font-body;
+                }
             }
 
-            Text {
-                text: root.task.today;
-                color: Theme.text-primary;
-                font-size: Theme.font-body;
-                horizontal-alignment: right;
+            HorizontalLayout {
+                alignment: end;
+                spacing: Theme.space-xs;
+                Text {
+                    text: "Unposted";
+                    color: Theme.text-muted;
+                    font-size: Theme.font-caption;
+                    vertical-alignment: center;
+                }
+
+                Text {
+                    text: root.task.unposted;
+                    color: Theme.text-primary;
+                    font-size: Theme.font-body;
+                    font-weight: 600;
+                }
             }
         }
 
-        VerticalLayout {
-            alignment: center;
-            width: 80px;
-            Text {
-                text: "Unposted";
-                color: Theme.text-muted;
-                font-size: Theme.font-caption;
-                horizontal-alignment: right;
+        // Fixed width, so the columns line up whether or not a row has unposted time.
+        HorizontalLayout {
+            width: 104px;
+            spacing: Theme.space-xs;
+            alignment: end;
+            if root.task.can-edit: VerticalLayout {
+                alignment: center;
+                Button {
+                    text: "Edit";
+                    accessible-label: "Edit unposted time on " + root.task.key;
+                    clicked => {
+                        Board.edit(root.task.key);
+                    }
+                }
             }
 
-            Text {
-                text: root.task.unposted;
-                color: Theme.text-primary;
-                font-size: Theme.font-body;
-                font-weight: 600;
-                horizontal-alignment: right;
+            if root.task.can-send: VerticalLayout {
+                alignment: center;
+                Button {
+                    text: "Send";
+                    accessible-label: "Send unposted time on " + root.task.key + " to Jira";
+                    clicked => {
+                        Board.send(root.task.key);
+                    }
+                }
             }
         }
 
@@ -127,9 +159,8 @@ export component TaskRowView inherits Rectangle {
 
         VerticalLayout {
             alignment: center;
-            Button {
-                text: "Hide";
-                accessible-label: "Hide " + root.task.key + " from the list";
+            TrashButton {
+                label: "Remove " + root.task.key + " from the list";
                 clicked => {
                     Board.hide(root.task.key);
                 }

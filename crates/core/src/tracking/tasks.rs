@@ -28,7 +28,10 @@ pub enum TaskError {
     #[error(transparent)]
     Jira(#[from] JiraError),
     /// The task still has time that isn't on Jira.
-    #[error("{key} has unposted time or a running timer. Post or stop it first.")]
+    #[error(
+        "{key} still has unposted time or a running timer. Send or delete that time (Edit), \
+         and stop the timer, first."
+    )]
     HasUnpostedTime {
         /// The issue.
         key: String,
@@ -48,6 +51,8 @@ pub struct TaskRow {
     unposted_today: i64,
     /// All finished, unposted time.
     unposted: i64,
+    /// How many finished, unposted segments there are (even zero-length ones).
+    entries: usize,
     /// Today, in UTC.
     day: (DateTime<Utc>, DateTime<Utc>),
 }
@@ -64,6 +69,12 @@ impl TaskRow {
     /// Time not yet posted, including a running timer up to `now`.
     pub fn unposted_seconds(&self, now: DateTime<Utc>) -> i64 {
         self.unposted + self.elapsed_seconds(now)
+    }
+
+    /// Whether it has finished, unposted entries that can be edited, even zero-length ones
+    /// (a double-clicked timer), so they can always be deleted.
+    pub fn has_entries(&self) -> bool {
+        self.entries > 0
     }
 
     /// How long the running timer has run, or zero.
@@ -137,10 +148,15 @@ impl TaskService {
 
     /// Fetches the issue from Jira and puts it on the list (showing it again if it was hidden).
     pub async fn add(&self, key: &IssueKey) -> Result<Task, TaskError> {
-        let signed_in = self.sessions.signed_in().await?;
-        let task = self.issues.issue(&signed_in.session, key).await?;
+        let task = self.lookup(key).await?;
         self.tasks.upsert(&task, self.clock.now())?;
         Ok(task)
+    }
+
+    /// Fetches the issue from Jira without adding it, to show a typed key as a suggestion.
+    pub async fn lookup(&self, key: &IssueKey) -> Result<Task, TaskError> {
+        let signed_in = self.sessions.signed_in().await?;
+        Ok(self.issues.issue(&signed_in.session, key).await?)
     }
 
     /// Searches Jira for issues containing `text`.
@@ -182,6 +198,7 @@ impl TaskService {
                     posted_today: 0,
                     unposted_today: 0,
                     unposted: 0,
+                    entries: 0,
                     day,
                 };
                 for worklog in worklogs
@@ -195,6 +212,7 @@ impl TaskService {
                         None => row.running_since = Some(segment.start),
                         Some(end) => {
                             row.unposted += (end - segment.start).num_seconds();
+                            row.entries += 1;
                             row.unposted_today += overlap_seconds(segment.start, end, day.0, day.1);
                         }
                     }

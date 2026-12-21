@@ -20,7 +20,7 @@ use crate::time::{
 /// The shortest worklog Jira accepts.
 pub(super) const MINIMUM_SECONDS: i64 = 60;
 /// The longest single entry the app accepts.
-const MAXIMUM_SECONDS: i64 = 24 * 60 * 60;
+pub(super) const MAXIMUM_SECONDS: i64 = 24 * 60 * 60;
 
 /// Why posting failed. Nothing was queued.
 #[derive(Debug, Error)]

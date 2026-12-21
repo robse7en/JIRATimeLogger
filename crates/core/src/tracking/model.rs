@@ -124,6 +124,25 @@ impl Segment {
     }
 }
 
+/// A change to one finished, unposted segment.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SegmentChange {
+    /// Give it a new start and end.
+    Move {
+        /// The segment.
+        id: i64,
+        /// The new start.
+        start: DateTime<Utc>,
+        /// The new end.
+        end: DateTime<Utc>,
+    },
+    /// Remove it.
+    Delete {
+        /// The segment.
+        id: i64,
+    },
+}
+
 /// A worklog's local ID: a UUID made before anything is sent.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct WorklogId(String);

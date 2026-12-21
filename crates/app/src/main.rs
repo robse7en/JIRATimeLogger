@@ -15,6 +15,7 @@ use jtl_core::store::{
     open_database,
 };
 use jtl_core::time::{Clock, SystemClock};
+use jtl_core::tracking::entries::EntryService;
 use jtl_core::tracking::outbox::Outbox;
 use jtl_core::tracking::posting::PostService;
 use jtl_core::tracking::tasks::{TaskService, TaskServiceDeps};
@@ -131,6 +132,7 @@ fn build_services(
             settings,
             clock.clone(),
         )),
+        entries: Arc::new(EntryService::new(segments.clone())),
         posting: Arc::new(PostService::new(segments, worklogs.clone(), clock.clone())),
         outbox: Arc::new(Outbox::new(
             worklogs,

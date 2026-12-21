@@ -1,0 +1,248 @@
+// Edit unposted time: change each entry's date, start and length, or mark it for deletion.
+// Nothing changes until Save, so Cancel undoes everything.
+
+import { Button, ComboBox, DatePickerPopup, ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { FieldHelp, FieldLabel, StatusKind, StatusLine } from "components.slint";
+import { EditTime } from "state.slint";
+import { Pickers } from "time-pickers.slint";
+
+// One entry: date, start, time spent, and Delete (or Undo once marked).
+component EntryLine inherits HorizontalLayout {
+    in-out property <int> start-hour;
+    in-out property <int> start-minute;
+    in-out property <int> hours;
+    in-out property <int> minutes;
+    in property <string> date-label;
+    in property <bool> deleted;
+    in property <string> origin;
+    callback pick-date();
+    callback toggle-delete();
+
+    spacing: Theme.space-s;
+    // A gap between entries, so their controls don't touch.
+    padding-top: Theme.space-xs;
+    padding-bottom: Theme.space-xs;
+
+    Button {
+        width: 112px;
+        text: root.date-label + "  ▾";
+        enabled: !root.deleted;
+        accessible-label: "Date: " + root.date-label + ". Choose a date";
+        clicked => {
+            root.pick-date();
+        }
+    }
+
+    ComboBox {
+        width: 64px;
+        enabled: !root.deleted;
+        model: Pickers.clock-hours;
+        current-index <=> root.start-hour;
+        accessible-label: "Start hour";
+    }
+
+    Text {
+        text: ":";
+        color: Theme.text-secondary;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+
+    ComboBox {
+        width: 64px;
+        enabled: !root.deleted;
+        model: Pickers.minutes;
+        current-index <=> root.start-minute;
+        accessible-label: "Start minute";
+    }
+
+    ComboBox {
+        width: 64px;
+        enabled: !root.deleted;
+        model: Pickers.duration-hours;
+        current-index <=> root.hours;
+        accessible-label: "Hours spent";
+    }
+
+    Text {
+        text: "h";
+        color: Theme.text-secondary;
+        vertical-alignment: center;
+    }
+
+    ComboBox {
+        width: 64px;
+        enabled: !root.deleted;
+        model: Pickers.minutes;
+        current-index <=> root.minutes;
+        accessible-label: "Minutes spent";
+    }
+
+    Text {
+        text: "m";
+        color: Theme.text-secondary;
+        vertical-alignment: center;
+    }
+
+    Text {
+        horizontal-stretch: 1;
+        text: root.deleted ? "Will be deleted" : root.origin;
+        color: root.deleted ? Theme.danger : Theme.text-muted;
+        font-size: Theme.font-caption;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    Button {
+        text: root.deleted ? "Undo" : "Delete";
+        accessible-label: root.deleted ? "Keep this entry" : "Delete this entry";
+        clicked => {
+            root.toggle-delete();
+        }
+    }
+}
+
+export component EditTimeDialog inherits Rectangle {
+    // The backdrop: dims the page and swallows clicks so nothing behind can change.
+    background: Theme.scrim;
+    TouchArea { }
+
+    property <int> picking: -1;
+    property <length> row-height: 44px;
+
+    forward-focus: keys;
+    init => {
+        keys.focus();
+    }
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                EditTime.cancel();
+                return accept;
+            }
+            if event.modifiers.control && event.text == Key.Return {
+                EditTime.save();
+                return accept;
+            }
+            reject
+        }
+
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: Math.max(Theme.space-l, (parent.height - self.height) / 2);
+            width: Math.min(parent.width - 2 * Theme.space-l, 760px);
+            height: Math.min(parent.height - 2 * Theme.space-l, layout.preferred-height);
+            background: Theme.card-background;
+            border-radius: Theme.radius-card;
+            border-color: Theme.card-border;
+            border-width: 1px;
+            accessible-role: groupbox;
+            accessible-label: EditTime.title;
+
+            date-picker := DatePickerPopup {
+                title: "Date worked";
+                date: root.picking >= 0 ? EditTime.entries[root.picking].date : { year: 2026, month: 1, day: 1 };
+                accepted(date) => {
+                    EditTime.date-picked(root.picking, date);
+                    date-picker.close();
+                }
+                canceled => {
+                    date-picker.close();
+                }
+            }
+
+            layout := VerticalLayout {
+                padding: Theme.space-xl;
+                spacing: Theme.space-l;
+
+                Text {
+                    text: EditTime.title;
+                    font-size: Theme.font-heading;
+                    font-weight: 600;
+                    color: Theme.text-primary;
+                    overflow: elide;
+                }
+
+                HorizontalLayout {
+                    spacing: Theme.space-s;
+                    FieldLabel {
+                        width: 112px;
+                        text: "Date";
+                    }
+
+                    // Spans the two start pickers and the colon between them.
+                    FieldLabel {
+                        width: 150px;
+                        text: "Started at (24-hour)";
+                    }
+
+                    FieldLabel {
+                        text: "Time spent";
+                    }
+                }
+
+                ScrollView {
+                    height: Math.min(EditTime.entries.length, 6) * root.row-height;
+                    VerticalLayout {
+                        for entry[index] in EditTime.entries: EntryLine {
+                            height: root.row-height;
+                            date-label: entry.date-label;
+                            start-hour <=> entry.start-hour;
+                            start-minute <=> entry.start-minute;
+                            hours <=> entry.hours;
+                            minutes <=> entry.minutes;
+                            deleted: entry.deleted;
+                            origin: entry.origin;
+                            pick-date => {
+                                root.picking = index;
+                                date-picker.show();
+                            }
+                            toggle-delete => {
+                                EditTime.toggle-delete(index);
+                            }
+                        }
+                    }
+                }
+
+                if EditTime.note != "": FieldHelp {
+                    text: EditTime.note;
+                }
+
+                if EditTime.error != "": StatusLine {
+                    kind: StatusKind.failure;
+                    text: EditTime.error;
+                }
+
+                HorizontalLayout {
+                    spacing: Theme.space-s;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: "Changes apply when you press Save. This time was never posted, so Jira isn't changed.";
+                        color: Theme.text-muted;
+                        font-size: Theme.font-caption;
+                        wrap: word-wrap;
+                        vertical-alignment: center;
+                    }
+
+                    Button {
+                        text: "Cancel (Esc)";
+                        clicked => {
+                            EditTime.cancel();
+                        }
+                    }
+
+                    Button {
+                        text: EditTime.busy ? "Saving…" : "Save (Ctrl+Enter)";
+                        primary: true;
+                        enabled: !EditTime.busy;
+                        clicked => {
+                            EditTime.save();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

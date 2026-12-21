@@ -202,3 +202,62 @@ export component LinkButton {
         border-radius: 3px;
     }
 }
+
+// A red square button with a trash can, for removing something. Its label says what it removes.
+export component TrashButton {
+    in property <string> label;
+    callback clicked;
+
+    width: 32px;
+    height: 32px;
+    forward-focus: focus;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    Rectangle {
+        border-radius: 4px;
+        background: touch.has-hover ? Theme.danger-button-hover : Theme.danger-button;
+        // Drawn, not text: the UI font has no trash glyph.
+        Path {
+            width: 16px;
+            height: 16px;
+            viewbox-width: 16;
+            viewbox-height: 16;
+            commands: "M 2 4 L 14 4 M 6 4 L 6 2 L 10 2 L 10 4 M 3.5 4 L 4.5 14.5 L 11.5 14.5 L 12.5 4 M 6.5 7 L 6.5 12 M 9.5 7 L 9.5 12";
+            stroke: Theme.on-danger-button;
+            stroke-width: 1.5px;
+            accessible-role: none;
+        }
+    }
+
+    focus := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            focus.focus();
+            root.clicked();
+        }
+    }
+
+    if focus.has-focus: Rectangle {
+        x: -3px;
+        y: -3px;
+        width: parent.width + 6px;
+        height: parent.height + 6px;
+        border-width: 2px;
+        border-color: Theme.focus-ring;
+        border-radius: 6px;
+    }
+}

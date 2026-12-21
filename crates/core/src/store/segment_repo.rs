@@ -6,7 +6,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 use super::StoreError;
 use super::db::{Database, from_db, to_db};
 use crate::issue_key::IssueKey;
-use crate::tracking::model::{Segment, SegmentOrigin, WorklogId};
+use crate::tracking::model::{Segment, SegmentChange, SegmentOrigin, WorklogId};
 
 /// Reads and writes segments.
 pub trait SegmentRepo: Send + Sync {
@@ -39,6 +39,11 @@ pub trait SegmentRepo: Send + Sync {
     /// own day. Returns the ID of the new, later part, or `None` (changing nothing) if `at`
     /// isn't strictly inside a finished, unposted segment.
     fn split_at(&self, id: i64, at: DateTime<Utc>) -> Result<Option<i64>, StoreError>;
+
+    /// Moves or deletes finished, unposted segments, all in one transaction. If any of them
+    /// was posted, is running or is gone, nothing changes and [`StoreError::AlreadyPosted`] is
+    /// returned.
+    fn change_unposted(&self, changes: &[SegmentChange]) -> Result<(), StoreError>;
 
     /// Every unposted segment (running ones included), oldest first.
     fn unposted(&self) -> Result<Vec<Segment>, StoreError>;
@@ -159,6 +164,31 @@ impl SegmentRepo for SqliteSegmentRepo {
         )?;
         tx.commit()?;
         Ok(Some(new_id))
+    }
+
+    fn change_unposted(&self, changes: &[SegmentChange]) -> Result<(), StoreError> {
+        let mut conn = self.db.lock();
+        let tx = conn.transaction()?;
+        for change in changes {
+            // Only finished, unposted segments can change; anything else rolls the lot back.
+            let changed = match change {
+                SegmentChange::Move { id, start, end } => tx.execute(
+                    "update segment set start_utc = ?2, end_utc = ?3
+                     where id = ?1 and worklog_id is null and end_utc is not null",
+                    params![id, to_db(*start), to_db((*end).max(*start))],
+                )?,
+                SegmentChange::Delete { id } => tx.execute(
+                    "delete from segment
+                     where id = ?1 and worklog_id is null and end_utc is not null",
+                    params![id],
+                )?,
+            };
+            if changed != 1 {
+                return Err(StoreError::AlreadyPosted);
+            }
+        }
+        tx.commit()?;
+        Ok(())
     }
 
     fn unposted(&self) -> Result<Vec<Segment>, StoreError> {

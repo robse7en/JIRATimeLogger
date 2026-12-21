@@ -56,8 +56,8 @@ Logging time in the Jira web UI is slow, and it's easy to forget until the end o
 | 🔐 **Jira Cloud sign-in** | Email and API token, classic or scoped. The token lives in the OS credential store. *(available)* |
 | 📋 **Your issues** | Add an issue by key or URL, or pick it from suggestions as you type *(available)*. In Progress issues appear automatically *(phase 2)*. |
 | ⏱️ **Timers** | One running timer at a time by default, or several at once if you prefer. After a crash, you choose what happens to timers that were running. *(available)* |
-| 🗓️ **Manual entries** | Add time to any date with hour and minute pickers. *(available)* |
-| 📤 **Worklogs and outbox** | Post native worklogs; queued and retried with backoff when offline, never posted twice. *(available)* |
+| 🗓️ **Manual entries** | Add time to any date with hour and minute pickers. Edit or delete unposted time before it's sent. *(available)* |
+| 📤 **Worklogs and outbox** | Post native worklogs, or send an issue's unposted time in one click; each day's time is posted on its own date. Queued and retried with backoff when offline, never posted twice. *(available)* |
 | 🖥️ **System tray** | Closing the window keeps the app in the tray; start and stop recent issues from its menu. *(available)* |
 | ⌨️ **Keyboard first** | Every action reachable from the keyboard, with visible focus. Global hotkeys and a command palette *(phase 3)*. |
 | 🌗 **Light and dark** | Follows your Windows theme. |
