@@ -57,7 +57,9 @@ fn search(ctx: &Arc<Context>, text: String, key: Option<IssueKey>, round: u64) {
     let runtime = ctx.services.runtime.clone();
     runtime.spawn(async move {
         let tasks = &ctx.services.tasks;
+        // A bare key also finds the keys that start with it; a pasted link means one issue.
         let found = match &key {
+            Some(key) if IssueKey::parse(&text).is_some() => tasks.suggest_key(key).await,
             Some(key) => tasks.lookup(key).await.map(|task| vec![task]),
             None => tasks.search(&text).await,
         };

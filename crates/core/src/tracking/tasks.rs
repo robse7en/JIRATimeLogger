@@ -7,13 +7,12 @@ use thiserror::Error;
 
 use super::model::Task;
 use crate::connection::{ConnectionError, SessionProvider};
-use crate::issue_key::{IssueKey, search_jql};
+use crate::issue_key::IssueKey;
 use crate::jira::{IssueApi, JiraError};
 use crate::store::{OutboxSummary, SegmentRepo, StoreError, TaskRepo, WorklogRepo};
 use crate::time::{Clock, local_date, local_day_bounds, overlap_seconds};
 
-/// How many search results to show.
-const SEARCH_LIMIT: u32 = 10;
+mod search;
 
 /// Why a task-list action failed.
 #[derive(Debug, Error)]
@@ -157,16 +156,6 @@ impl TaskService {
     pub async fn lookup(&self, key: &IssueKey) -> Result<Task, TaskError> {
         let signed_in = self.sessions.signed_in().await?;
         Ok(self.issues.issue(&signed_in.session, key).await?)
-    }
-
-    /// Searches Jira for issues containing `text`.
-    pub async fn search(&self, text: &str) -> Result<Vec<Task>, TaskError> {
-        let signed_in = self.sessions.signed_in().await?;
-        let found = self
-            .issues
-            .search(&signed_in.session, &search_jql(text), SEARCH_LIMIT)
-            .await?;
-        Ok(found)
     }
 
     /// Hides the task. Refused while it has unposted time, so no time is hidden from view.
