@@ -1,0 +1,78 @@
+// The app window. Holds all UI state; the pages bind to it. Rust (bridge.rs) sets and reads it.
+
+import { Theme } from "theme.slint";
+import { StatusKind } from "components.slint";
+import { MainPage } from "main-page.slint";
+import { SettingsPage } from "settings-page.slint";
+
+export { StatusKind }
+
+export enum Page { main, settings }
+
+export component AppWindow inherits Window {
+    title: "JIRA Time Logger";
+    preferred-width: 960px;
+    preferred-height: 720px;
+    min-width: 640px;
+    min-height: 480px;
+    background: Theme.window-background;
+
+    in-out property <Page> page: Page.main;
+    in property <string> app-version;
+
+    // Connection status, shown on both pages.
+    in property <StatusKind> connection-kind: StatusKind.idle;
+    in property <string> connection-message;
+
+    // The Jira connection form.
+    in-out property <string> site-url;
+    in-out property <string> email;
+    in-out property <string> token;
+    in-out property <bool> token-scoped;
+    in property <bool> has-saved-token;
+    in property <string> site-error;
+    in property <string> email-error;
+    in property <string> token-error;
+    in property <StatusKind> save-kind: StatusKind.idle;
+    in property <string> save-message;
+
+    callback save-connection();
+    callback test-connection();
+    callback open-token-page();
+
+    if root.page == Page.main: MainPage {
+        connection-kind: root.connection-kind;
+        connection-message: root.connection-message;
+        open-settings => {
+            root.page = Page.settings;
+        }
+    }
+
+    if root.page == Page.settings: SettingsPage {
+        site-url <=> root.site-url;
+        email <=> root.email;
+        token <=> root.token;
+        token-scoped <=> root.token-scoped;
+        has-saved-token: root.has-saved-token;
+        site-error: root.site-error;
+        email-error: root.email-error;
+        token-error: root.token-error;
+        save-kind: root.save-kind;
+        save-message: root.save-message;
+        connection-kind: root.connection-kind;
+        connection-message: root.connection-message;
+        app-version: root.app-version;
+        save => {
+            root.save-connection();
+        }
+        test => {
+            root.test-connection();
+        }
+        open-token-page => {
+            root.open-token-page();
+        }
+        back => {
+            root.page = Page.main;
+        }
+    }
+}

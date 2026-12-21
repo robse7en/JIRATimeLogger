@@ -1,0 +1,208 @@
+// Settings: the Jira connection, and About (with the Slint attribution its licence requires).
+
+import { AboutSlint, Button, LineEdit, RadioGroup, ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Card, FieldError, FieldHelp, FieldLabel, LinkButton, StatusKind, StatusLine } from "components.slint";
+
+export component SettingsPage inherits Rectangle {
+    in-out property <string> site-url;
+    in-out property <string> email;
+    in-out property <string> token;
+    in-out property <bool> token-scoped;
+    in property <bool> has-saved-token;
+    in property <string> site-error;
+    in property <string> email-error;
+    in property <string> token-error;
+    in property <StatusKind> save-kind;
+    in property <string> save-message;
+    in property <StatusKind> connection-kind;
+    in property <string> connection-message;
+    in property <string> app-version;
+
+    callback save();
+    callback test();
+    callback open-token-page();
+    callback back();
+
+    background: Theme.window-background;
+
+    init => {
+        site-edit.focus();
+    }
+
+    // Esc goes back from anywhere on the page; key events the fields don't use bubble up to here.
+    FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.back();
+                return accept;
+            }
+            reject
+        }
+
+        ScrollView {
+            VerticalLayout {
+                padding: Theme.space-xl;
+                spacing: Theme.space-l;
+                alignment: start;
+
+                HorizontalLayout {
+                    spacing: Theme.space-m;
+                    alignment: start;
+                    Button {
+                        text: "Back";
+                        clicked => {
+                            root.back();
+                        }
+                    }
+
+                    Text {
+                        text: "Esc";
+                        font-size: Theme.font-caption;
+                        color: Theme.text-muted;
+                        vertical-alignment: center;
+                    }
+
+                    Text {
+                        text: "Settings";
+                        font-size: Theme.font-heading;
+                        font-weight: 600;
+                        color: Theme.text-primary;
+                        vertical-alignment: center;
+                    }
+                }
+
+                Card {
+                    title: "Jira connection";
+
+                    VerticalLayout {
+                        spacing: Theme.space-xs;
+                        FieldLabel {
+                            text: "Site";
+                        }
+
+                        site-edit := LineEdit {
+                            text <=> root.site-url;
+                            placeholder-text: "https://yourcompany.atlassian.net";
+                            accessible-label: "Site";
+                            input-type: text;
+                        }
+
+                        if root.site-error != "": FieldError {
+                            text: root.site-error;
+                        }
+                    }
+
+                    VerticalLayout {
+                        spacing: Theme.space-xs;
+                        FieldLabel {
+                            text: "Email";
+                        }
+
+                        LineEdit {
+                            text <=> root.email;
+                            placeholder-text: "you@yourcompany.com";
+                            accessible-label: "Email";
+                        }
+
+                        if root.email-error != "": FieldError {
+                            text: root.email-error;
+                        }
+                    }
+
+                    VerticalLayout {
+                        spacing: Theme.space-xs;
+                        HorizontalLayout {
+                            FieldLabel {
+                                text: "API token";
+                                horizontal-stretch: 1;
+                                vertical-alignment: center;
+                            }
+
+                            LinkButton {
+                                text: "Create a token ↗";
+                                clicked => {
+                                    root.open-token-page();
+                                }
+                            }
+                        }
+
+                        LineEdit {
+                            text <=> root.token;
+                            input-type: password;
+                            placeholder-text: root.has-saved-token ? "A token is saved. Paste a new one to replace it." : "Paste your API token";
+                            accessible-label: "API token";
+                        }
+
+                        FieldHelp {
+                            text: "Kept in the system credential store, never in a file.";
+                        }
+
+                        if root.token-error != "": FieldError {
+                            text: root.token-error;
+                        }
+                    }
+
+                    RadioGroup {
+                        title: "Token type";
+                        // The group keeps the two buttons in step; only Scoped needs binding.
+                        RadioButton {
+                            text: "Classic";
+                            checked: !root.token-scoped;
+                        }
+
+                        RadioButton {
+                            text: "Scoped (sent through api.atlassian.com)";
+                            checked <=> root.token-scoped;
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: Theme.space-m;
+                        alignment: start;
+                        Button {
+                            text: "Save";
+                            primary: true;
+                            enabled: root.save-kind != StatusKind.pending;
+                            clicked => {
+                                root.save();
+                            }
+                        }
+
+                        Button {
+                            text: "Test connection";
+                            enabled: root.connection-kind != StatusKind.pending;
+                            clicked => {
+                                root.test();
+                            }
+                        }
+                    }
+
+                    if root.save-message != "": StatusLine {
+                        kind: root.save-kind;
+                        text: root.save-message;
+                    }
+
+                    if root.connection-message != "": StatusLine {
+                        kind: root.connection-kind;
+                        text: root.connection-message;
+                    }
+                }
+
+                Card {
+                    title: "About";
+                    Text {
+                        text: "JIRA Time Logger " + root.app-version + ". Open source under the MIT licence.\nNot affiliated with or endorsed by Atlassian. Jira is a trademark of Atlassian.";
+                        font-size: Theme.font-label;
+                        color: Theme.text-secondary;
+                        wrap: word-wrap;
+                    }
+
+                    AboutSlint {
+                        max-height: 160px;
+                    }
+                }
+            }
+        }
+    }
+}

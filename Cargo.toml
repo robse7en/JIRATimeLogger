@@ -1,0 +1,45 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "crates/platform", "crates/app"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.96"
+license = "MIT"
+authors = ["JIRA Time Logger contributors"]
+
+[workspace.dependencies]
+jtl-core = { path = "crates/core" }
+jtl-platform = { path = "crates/platform" }
+
+anyhow = "1.0"
+async-trait = "0.1"
+directories = "6.0"
+keyring = "4.2"
+open = "5.3"
+# rustls (default TLS for reqwest 0.13) plus JSON bodies. No OpenSSL.
+reqwest = { version = "0.13", features = ["json"] }
+# rusqlite_migration 2.9 is built against rusqlite 0.43; a newer rusqlite would pull a second libsqlite3-sys.
+rusqlite = { version = "0.43", features = ["bundled"] }
+rusqlite_migration = "2.9"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+slint = "1.19"
+slint-build = "1.19"
+thiserror = "2.0"
+tokio = { version = "1.55", features = ["rt-multi-thread", "macros", "time"] }
+url = "2.5"
+
+# Test-only
+tempfile = "3.27"
+wiremock = "0.6"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
+dbg_macro = "warn"
+todo = "warn"

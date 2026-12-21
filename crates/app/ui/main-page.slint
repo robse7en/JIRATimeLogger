@@ -1,0 +1,60 @@
+// The main window. In phase 0 it shows the connection status; the task list arrives in phase 1.
+
+import { Button } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Card, StatusKind, StatusLine } from "components.slint";
+
+export component MainPage inherits Rectangle {
+    in property <StatusKind> connection-kind;
+    in property <string> connection-message;
+    callback open-settings();
+
+    background: Theme.window-background;
+
+    init => {
+        settings-button.focus();
+    }
+
+    VerticalLayout {
+        padding: Theme.space-xl;
+        spacing: Theme.space-l;
+        alignment: start;
+
+        HorizontalLayout {
+            spacing: Theme.space-m;
+            Text {
+                text: "JIRA Time Logger";
+                font-size: Theme.font-heading;
+                font-weight: 600;
+                color: Theme.text-primary;
+                vertical-alignment: center;
+            }
+
+            StatusLine {
+                horizontal-stretch: 1;
+                horizontal-alignment: right;
+                kind: root.connection-kind;
+                text: root.connection-message;
+            }
+
+            settings-button := Button {
+                text: "Settings";
+                clicked => {
+                    root.open-settings();
+                }
+            }
+        }
+
+        Card {
+            title: "No issues yet";
+            Text {
+                text: root.connection-kind == StatusKind.success
+                    ? "You're connected. Your issues and timers will appear here."
+                    : "Connect to your Jira site in Settings to get started.";
+                font-size: Theme.font-body;
+                color: Theme.text-secondary;
+                wrap: word-wrap;
+            }
+        }
+    }
+}

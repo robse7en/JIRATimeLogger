@@ -1,0 +1,39 @@
+// Every colour, size and spacing value used by the UI. Components never use hex values directly.
+// Light values come from the UI mock; dark values keep at least 4.5:1 text contrast.
+
+import { Palette } from "std-widgets.slint";
+
+export global Theme {
+    out property <bool> dark: Palette.color-scheme == ColorScheme.dark;
+
+    // Colours
+    out property <color> window-background: dark ? #202020 : #F3F3F3;
+    out property <color> card-background: dark ? #2B2B2B : #FFFFFF;
+    out property <color> card-border: dark ? #3D3D3D : #E5E5E5;
+    out property <color> text-primary: dark ? #FFFFFF : #1A1A1A;
+    out property <color> text-secondary: dark ? #D6D6D6 : #424242;
+    out property <color> text-muted: dark ? #ADADAD : #5C5C5C;
+    out property <color> accent: dark ? #479EF5 : #0F6CBD;
+    out property <color> success: dark ? #54B054 : #0E700E;
+    out property <color> danger: dark ? #FF99A4 : #C42B1C;
+    out property <color> focus-ring: accent;
+
+    // Spacing
+    out property <length> space-xs: 4px;
+    out property <length> space-s: 8px;
+    out property <length> space-m: 12px;
+    out property <length> space-l: 16px;
+    out property <length> space-xl: 24px;
+
+    // Shape
+    out property <length> radius-card: 8px;
+    out property <length> min-target: 24px;
+    out property <length> card-max-width: 640px;
+
+    // Type (nothing below 12px)
+    out property <length> font-caption: 12px;
+    out property <length> font-label: 13px;
+    out property <length> font-body: 14px;
+    out property <length> font-title: 16px;
+    out property <length> font-heading: 20px;
+}

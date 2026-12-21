@@ -1,0 +1,3 @@
+# unwrap()/expect() are allowed in tests only (see CLAUDE.md, "Errors").
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true

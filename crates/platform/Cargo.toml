@@ -1,0 +1,17 @@
+[package]
+name = "jtl-platform"
+description = "OS integration for JIRA Time Logger (credential store, browser), behind jtl-core traits."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+jtl-core.workspace = true
+keyring.workspace = true
+open.workspace = true
+
+[lints]
+workspace = true

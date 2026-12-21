@@ -1,0 +1,107 @@
+// Small building blocks shared by the pages.
+
+import { Theme } from "theme.slint";
+
+// The state of an operation. Text always says the state too, so colour is never the only signal.
+export enum StatusKind { idle, pending, success, failure }
+
+// A one-line status message coloured by its kind.
+export component StatusLine inherits Text {
+    in property <StatusKind> kind;
+    color: kind == StatusKind.success ? Theme.success : kind == StatusKind.failure ? Theme.danger : Theme.text-muted;
+    font-size: Theme.font-label;
+    wrap: word-wrap;
+    vertical-alignment: center;
+}
+
+// A white card with a title, holding a section of a page.
+export component Card inherits Rectangle {
+    in property <string> title;
+    background: Theme.card-background;
+    border-color: Theme.card-border;
+    border-width: 1px;
+    border-radius: Theme.radius-card;
+    max-width: Theme.card-max-width;
+
+    VerticalLayout {
+        padding: 18px;
+        spacing: Theme.space-m;
+        Text {
+            text: root.title;
+            font-size: Theme.font-title;
+            font-weight: 600;
+            color: Theme.text-primary;
+            accessible-role: none;
+        }
+
+        @children
+    }
+}
+
+// A label above a field, with an optional error message below it.
+export component FieldLabel inherits Text {
+    font-size: Theme.font-label;
+    color: Theme.text-secondary;
+}
+
+export component FieldError inherits Text {
+    font-size: Theme.font-caption;
+    color: Theme.danger;
+    wrap: word-wrap;
+}
+
+export component FieldHelp inherits Text {
+    font-size: Theme.font-caption;
+    color: Theme.text-muted;
+    wrap: word-wrap;
+}
+
+// A text-only button styled as a link. Tab focuses it; Enter or Space activates it.
+export component LinkButton {
+    in property <string> text;
+    callback clicked;
+
+    min-height: Theme.min-target;
+    forward-focus: focus;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    HorizontalLayout {
+        padding-left: Theme.space-xs;
+        padding-right: Theme.space-xs;
+        Text {
+            text: root.text;
+            color: Theme.accent;
+            font-size: Theme.font-caption;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+
+    focus := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            focus.focus();
+            root.clicked();
+        }
+    }
+
+    if focus.has-focus: Rectangle {
+        border-width: 2px;
+        border-color: Theme.focus-ring;
+        border-radius: 3px;
+    }
+}
