@@ -1,0 +1,63 @@
+// The system tray icon and its menu. A separate top-level component: it doesn't share globals
+// with the window, so Rust sets its properties directly.
+
+export struct TrayTask {
+    key: string,
+    label: string,
+    running: bool,
+}
+
+export component AppTray inherits SystemTrayIcon {
+    in property <bool> running;
+    in property <[TrayTask]> recent;
+    in property <string> tip: "No timer running";
+
+    callback show-window();
+    callback toggle(key: string);
+    callback log-time();
+    callback quit();
+
+    icon: root.running ? @image-url("assets/tray-running.png") : @image-url("assets/tray-idle.png");
+    title: "JIRA Time Logger";
+    tooltip: root.tip;
+
+    clicked => {
+        root.show-window();
+    }
+
+    Menu {
+        MenuItem {
+            title: "Show JIRA Time Logger";
+            activated => {
+                root.show-window();
+            }
+        }
+
+        MenuSeparator { }
+
+        for task in root.recent: MenuItem {
+            title: (task.running ? "Stop  " : "Start  ") + task.label;
+            activated => {
+                root.toggle(task.key);
+            }
+        }
+
+        if root.recent.length > 0: MenuSeparator { }
+
+        MenuItem {
+            title: "Log time…";
+            activated => {
+                root.log-time();
+            }
+        }
+
+        MenuSeparator { }
+
+        MenuItem {
+            title: "Quit (stops running timers)";
+            activated => {
+                root.quit();
+            }
+        }
+    }
+}

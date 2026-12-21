@@ -1,0 +1,73 @@
+// Asked at startup when timers were left running because the app didn't quit normally.
+
+import { Button } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Recovery } from "state.slint";
+
+export component RecoveryDialog inherits Rectangle {
+    background: Theme.scrim;
+    TouchArea { }
+
+    forward-focus: stop-button;
+    init => {
+        stop-button.focus();
+    }
+
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: Math.min(parent.width - 2 * Theme.space-l, 520px);
+        height: layout.preferred-height;
+        background: Theme.card-background;
+        border-radius: Theme.radius-card;
+        border-color: Theme.card-border;
+        border-width: 1px;
+        accessible-role: groupbox;
+        accessible-label: "Timers were left running";
+
+        layout := VerticalLayout {
+            padding: Theme.space-xl;
+            spacing: Theme.space-l;
+
+            Text {
+                text: "Timers were left running";
+                font-size: Theme.font-heading;
+                font-weight: 600;
+                color: Theme.text-primary;
+            }
+
+            Text {
+                text: Recovery.message;
+                font-size: Theme.font-body;
+                color: Theme.text-secondary;
+                wrap: word-wrap;
+            }
+
+            HorizontalLayout {
+                spacing: Theme.space-s;
+                alignment: end;
+                Button {
+                    text: "Discard that time";
+                    clicked => {
+                        Recovery.discard();
+                    }
+                }
+
+                Button {
+                    text: "Keep running";
+                    clicked => {
+                        Recovery.keep();
+                    }
+                }
+
+                stop-button := Button {
+                    text: Recovery.stop-label;
+                    primary: true;
+                    clicked => {
+                        Recovery.stop();
+                    }
+                }
+            }
+        }
+    }
+}

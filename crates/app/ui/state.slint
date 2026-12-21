@@ -1,0 +1,100 @@
+// UI state shared by the pages, set and read by Rust (src/bridge/). Globals keep it alive while
+// pages come and go.
+
+import { Date } from "std-widgets.slint";
+import { StatusKind } from "components.slint";
+
+// Jira's status category, for the status chip's colour (the status name is always shown too).
+export enum Category { todo, progress, done }
+
+// One row of the task list. Times are already formatted.
+export struct TaskRow {
+    key: string,
+    summary: string,
+    status: string,
+    category: Category,
+    running: bool,
+    elapsed: string,
+    today: string,
+    unposted: string,
+}
+
+// A search result in the add-issue box.
+export struct FoundIssue {
+    key: string,
+    summary: string,
+    status: string,
+}
+
+export global Board {
+    in property <[TaskRow]> rows;
+    in property <string> day-label;
+    in property <string> today-total;
+    in property <string> unposted-total;
+    in property <bool> connected;
+    in property <bool> multiple-mode;
+    in property <string> mode-message;
+    in property <StatusKind> outbox-kind: StatusKind.idle;
+    in property <string> outbox-message;
+    in property <bool> outbox-can-retry;
+
+    // The add-issue box.
+    in-out property <string> add-text;
+    in property <[FoundIssue]> found;
+    in property <bool> adding;
+    in property <StatusKind> add-kind: StatusKind.idle;
+    in property <string> add-message;
+
+    callback add();
+    callback add-found(key: string);
+    callback clear-found();
+    callback toggle(key: string);
+    callback hide(key: string);
+    callback open-issue(key: string);
+    callback log-time(key: string);
+    callback set-multiple(multiple: bool);
+    callback retry();
+}
+
+// The Log time dialog.
+export global LogTime {
+    in-out property <bool> open;
+    in property <[string]> issue-labels;
+    in-out property <int> issue-index;
+    in-out property <bool> manual;
+    in property <bool> timer-available;
+    in property <string> timer-label;
+    in property <bool> timer-editable;
+    in-out property <int> hours;
+    in-out property <int> minutes;
+    in-out property <bool> duration-touched;
+    in-out property <int> start-hour: 9;
+    in-out property <int> start-minute;
+    in-out property <Date> date;
+    in property <string> date-label;
+    in-out property <string> comment;
+    // 0 adjust automatically, 1 leave, 2 set to, 3 reduce by.
+    in-out property <int> estimate-mode;
+    in-out property <int> estimate-hours;
+    in-out property <int> estimate-minutes;
+    in property <string> summary-line;
+    in property <string> error;
+    in property <bool> busy;
+
+    callback issue-changed();
+    callback changed();
+    callback start-now-minus();
+    callback post();
+    callback save-draft();
+    callback cancel();
+}
+
+// Shown at startup when timers were left running by a crash.
+export global Recovery {
+    in property <bool> open;
+    in property <string> message;
+    in property <string> stop-label;
+    callback keep();
+    callback stop();
+    callback discard();
+}

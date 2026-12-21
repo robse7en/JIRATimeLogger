@@ -4,7 +4,9 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use reqwest::header::{ACCEPT, HeaderMap, RETRY_AFTER};
-use reqwest::{Response, StatusCode};
+use reqwest::{RequestBuilder, Response, StatusCode};
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use thiserror::Error;
 use url::Url;
 
@@ -29,6 +31,18 @@ pub enum JiraError {
     /// 404: there's no Jira Cloud site (or API) at the address.
     #[error("No Jira Cloud site was found at that address. Check the site URL.")]
     SiteNotFound,
+    /// 404 for an issue: it doesn't exist, or this account can't see it.
+    #[error("Jira has no issue {key} that you can see. Check the key.")]
+    IssueNotFound {
+        /// The key that was asked for.
+        key: String,
+    },
+    /// 400: Jira refused the request and said why (for example, time tracking is off).
+    #[error("Jira refused it: {message}")]
+    Rejected {
+        /// Jira's own explanation.
+        message: String,
+    },
     /// 429: too many requests.
     #[error("Jira is limiting requests right now. {}", retry_hint(*.retry_after))]
     RateLimited {
@@ -53,6 +67,24 @@ pub enum JiraError {
     /// The HTTP client couldn't be created.
     #[error("Couldn't set up the HTTP client. Restart the app and try again.")]
     ClientSetup(#[source] reqwest::Error),
+}
+
+impl JiraError {
+    /// Whether the request might have reached Jira and taken effect even though no success
+    /// came back: a timeout, a dropped connection, a server error or an unreadable reply.
+    /// After one of these, a post must be looked for on Jira before it's sent again.
+    pub fn outcome_unknown(&self) -> bool {
+        match self {
+            Self::Timeout | Self::Network(_) | Self::InvalidResponse(_) => true,
+            Self::UnexpectedStatus { status } => *status >= 500,
+            _ => false,
+        }
+    }
+
+    /// Whether trying again later can succeed without the user changing anything.
+    pub fn is_transient(&self) -> bool {
+        self.outcome_unknown() || matches!(self, Self::RateLimited { .. })
+    }
 }
 
 fn retry_hint(retry_after: Option<Duration>) -> String {
@@ -170,6 +202,69 @@ impl JiraApi for ReqwestJiraClient {
             .json()
             .await
             .map_err(JiraError::InvalidResponse)
+    }
+}
+
+impl ReqwestJiraClient {
+    /// A request to `path` under the session's API base, signed in and asking for JSON.
+    /// `path` is built from constants and validated issue keys only.
+    pub(crate) fn request(
+        &self,
+        method: reqwest::Method,
+        session: &JiraSession,
+        path: &str,
+    ) -> Result<RequestBuilder, JiraError> {
+        let url = join(session.api_base(), path)?;
+        // reqwest marks the Basic auth header as sensitive, so it's redacted from Debug output.
+        Ok(self
+            .http
+            .request(method, url)
+            .basic_auth(session.email(), Some(session.token().expose()))
+            .header(ACCEPT, "application/json"))
+    }
+}
+
+/// Sends the request and reads a JSON body, mapping every failure to a [`JiraError`].
+/// A 400 carries Jira's own explanation.
+pub(crate) async fn send_json<T: DeserializeOwned>(
+    request: RequestBuilder,
+) -> Result<T, JiraError> {
+    let response = request.send().await.map_err(map_send_error)?;
+    if response.status() == StatusCode::BAD_REQUEST {
+        let body: JiraErrorBody = response.json().await.unwrap_or_default();
+        return Err(JiraError::Rejected {
+            message: body.message(),
+        });
+    }
+    check_status(response)?
+        .json()
+        .await
+        .map_err(JiraError::InvalidResponse)
+}
+
+/// Jira's error body: `{"errorMessages": [...], "errors": {"field": "message"}}`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct JiraErrorBody {
+    #[serde(default)]
+    error_messages: Vec<String>,
+    #[serde(default)]
+    errors: std::collections::BTreeMap<String, String>,
+}
+
+impl JiraErrorBody {
+    fn message(self) -> String {
+        let messages: Vec<String> = self
+            .error_messages
+            .into_iter()
+            .chain(self.errors.into_values())
+            .filter(|m| !m.trim().is_empty())
+            .collect();
+        if messages.is_empty() {
+            "it didn't say why (HTTP 400).".to_owned()
+        } else {
+            messages.join(" ")
+        }
     }
 }
 

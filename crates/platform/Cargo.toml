@@ -9,6 +9,7 @@ authors.workspace = true
 publish = false
 
 [dependencies]
+interprocess.workspace = true
 jtl-core.workspace = true
 keyring.workspace = true
 open.workspace = true

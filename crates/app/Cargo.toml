@@ -10,6 +10,7 @@ publish = false
 
 [dependencies]
 anyhow.workspace = true
+chrono.workspace = true
 directories.workspace = true
 jtl-core.workspace = true
 jtl-platform.workspace = true

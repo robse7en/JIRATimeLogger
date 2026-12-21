@@ -22,14 +22,14 @@ engine, no telemetry.
 
 ## Status
 
-> **Early development (phase 0 of the [plan](PLAN.md)).** The app connects to your Jira Cloud site and
-> shows who you're signed in as. It can't log time yet: issues, timers, manual entries and posting
-> worklogs arrive in phase 1.
+> **Early development (phase 1 of the [plan](PLAN.md)).** You can add issues, run timers, enter time on
+> any date and post worklogs to Jira Cloud, with an outbox that retries when you're offline. In
+> Progress issues aren't added automatically yet (phase 2).
 
 | Phase | What it adds | State |
 |---|---|---|
 | 0. Scaffold | Settings, OS credential store, Test connection for classic and scoped tokens | ✅ Done |
-| 1. MVP | Add issues, timers, manual entries on any date, post worklogs, outbox with retry, tray | Next |
+| 1. MVP | Add issues, timers, manual entries on any date, post worklogs, outbox with retry, tray | 🧪 Built, in testing |
 | 2. Sync and views | In Progress issues added automatically, daily view, posted history, review and post all | Planned |
 | 3. UX polish | Idle and lock handling, global hotkeys, command palette, reminders, autostart, mini mode | Planned |
 | 4. Release | Auto-transition, git branch awareness, CSV export, Windows installer, first public release | Planned |
@@ -54,11 +54,11 @@ Logging time in the Jira web UI is slow, and it's easy to forget until the end o
 | | |
 |---|---|
 | 🔐 **Jira Cloud sign-in** | Email and API token, classic or scoped. The token lives in the OS credential store. *(available)* |
-| 📋 **Your issues** | Add an issue by key, URL or search *(phase 1)*. In Progress issues appear automatically *(phase 2)*. |
-| ⏱️ **Timers** | One running timer at a time by default, or several at once if you prefer. *(phase 1)* |
-| 🗓️ **Manual entries** | Add time to any date with hour and minute pickers. *(phase 1)* |
-| 📤 **Worklogs and outbox** | Post native worklogs; queued and retried with backoff when offline. *(phase 1)* |
-| 🖥️ **System tray** | Start, stop and switch timers from the tray. *(phase 1)* |
+| 📋 **Your issues** | Add an issue by key, URL or search *(available)*. In Progress issues appear automatically *(phase 2)*. |
+| ⏱️ **Timers** | One running timer at a time by default, or several at once if you prefer. After a crash, you choose what happens to timers that were running. *(available)* |
+| 🗓️ **Manual entries** | Add time to any date with hour and minute pickers. *(available)* |
+| 📤 **Worklogs and outbox** | Post native worklogs; queued and retried with backoff when offline, never posted twice. *(available)* |
+| 🖥️ **System tray** | Closing the window keeps the app in the tray; start and stop recent issues from its menu. *(available)* |
 | ⌨️ **Keyboard first** | Every action reachable from the keyboard, with visible focus. Global hotkeys and a command palette *(phase 3)*. |
 | 🌗 **Light and dark** | Follows your Windows theme. |
 
@@ -124,6 +124,13 @@ Issues and pull requests are welcome. Before you open a pull request, run:
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
+```
+
+To try the app against a test site without touching your own setup, set `JTL_PROFILE` (letters,
+digits and dashes). The profile gets its own database, credential store entry and running copy:
+
+```sh
+JTL_PROFILE=test cargo run -p jira-time-logger
 ```
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the layout and conventions.

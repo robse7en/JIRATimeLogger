@@ -1,38 +1,23 @@
-//! Thin glue between the window and the services: read the UI, call a service on the runtime,
-//! and map the result back onto the window. No business logic lives here.
+//! The Jira connection settings: load, save and test them, and show the connection status.
 
 use std::sync::Arc;
 
-use jtl_core::connection::{
-    ConnectionError, ConnectionForm, ConnectionService, FieldErrors, SavedConnection,
-};
+use jtl_core::connection::{ConnectionError, ConnectionForm, FieldErrors, SavedConnection};
 use jtl_core::jira::{API_TOKEN_PAGE_URL, ApiToken, JiraUser, TokenKind};
-use jtl_platform::UrlOpener;
-use slint::{ComponentHandle, Weak};
-use tokio::runtime::Handle;
+use slint::ComponentHandle;
 
-use crate::ui::{AppWindow, Page, StatusKind};
+use super::Context;
+use crate::ui::{self, AppWindow, Page, StatusKind};
 
-/// What the UI callbacks need.
-pub struct Services {
-    /// Saves and tests the Jira connection.
-    pub connection: Arc<ConnectionService>,
-    /// Opens links in the browser.
-    pub urls: Arc<dyn UrlOpener>,
-    /// The background runtime that all I/O runs on.
-    pub runtime: Handle,
+/// Wires the settings page's callbacks and loads the saved settings.
+pub(super) fn attach(window: &AppWindow, ctx: &Arc<Context>) {
+    on_save(window, ctx.clone());
+    on_test(window, ctx.clone());
+    on_open_token_page(window, ctx.clone());
+    load_saved(ctx.clone());
 }
 
-/// Wires the window's callbacks to the services and loads the saved settings.
-pub fn attach(window: &AppWindow, services: Services) {
-    let services = Arc::new(services);
-    on_save(window, services.clone());
-    on_test(window, services.clone());
-    on_open_token_page(window, services.clone());
-    load_saved(window.as_weak(), services);
-}
-
-fn on_save(window: &AppWindow, services: Arc<Services>) {
+fn on_save(window: &AppWindow, ctx: Arc<Context>) {
     let weak = window.as_weak();
     window.on_save_connection(move || {
         let Some(window) = weak.upgrade() else {
@@ -43,21 +28,21 @@ fn on_save(window: &AppWindow, services: Arc<Services>) {
         window.set_save_kind(StatusKind::Pending);
         window.set_save_message("Saving…".into());
 
-        let connection = services.connection.clone();
-        let services = services.clone();
-        let weak = weak.clone();
-        services.clone().runtime.spawn_blocking(move || {
-            let result = connection.save(&form);
+        let ctx = ctx.clone();
+        ctx.clone().services.runtime.spawn_blocking(move || {
+            let result = ctx.services.connection.save(&form);
             let saved = result.is_ok();
-            let _ = weak.upgrade_in_event_loop(move |window| show_save_result(&window, result));
+            let _ = ctx
+                .window
+                .upgrade_in_event_loop(move |window| show_save_result(&window, result));
             if saved {
-                check_saved_connection(weak, services);
+                check_saved_connection(ctx);
             }
         });
     });
 }
 
-fn on_test(window: &AppWindow, services: Arc<Services>) {
+fn on_test(window: &AppWindow, ctx: Arc<Context>) {
     let weak = window.as_weak();
     window.on_test_connection(move || {
         let Some(window) = weak.upgrade() else {
@@ -67,9 +52,9 @@ fn on_test(window: &AppWindow, services: Arc<Services>) {
         show_field_errors(&window, &FieldErrors::default());
         show_checking(&window);
 
-        let connection = services.connection.clone();
+        let connection = ctx.services.connection.clone();
         let weak = weak.clone();
-        services.runtime.spawn(async move {
+        ctx.services.runtime.spawn(async move {
             let result = connection.test(&form).await.map(Some);
             let _ =
                 weak.upgrade_in_event_loop(move |window| show_connection_result(&window, result));
@@ -77,10 +62,10 @@ fn on_test(window: &AppWindow, services: Arc<Services>) {
     });
 }
 
-fn on_open_token_page(window: &AppWindow, services: Arc<Services>) {
+fn on_open_token_page(window: &AppWindow, ctx: Arc<Context>) {
     let weak = window.as_weak();
     window.on_open_token_page(move || {
-        if services.urls.open_url(API_TOKEN_PAGE_URL).is_ok() {
+        if ctx.services.urls.open_url(API_TOKEN_PAGE_URL).is_ok() {
             return;
         }
         if let Some(window) = weak.upgrade() {
@@ -95,26 +80,26 @@ fn on_open_token_page(window: &AppWindow, services: Arc<Services>) {
     });
 }
 
-fn load_saved(weak: Weak<AppWindow>, services: Arc<Services>) {
-    let connection = services.connection.clone();
-    services.clone().runtime.spawn_blocking(move || {
-        let result = connection.load();
-        let _ = weak
-            .clone()
+fn load_saved(ctx: Arc<Context>) {
+    ctx.clone().services.runtime.spawn_blocking(move || {
+        let result = ctx.services.connection.load();
+        let _ = ctx
+            .window
             .upgrade_in_event_loop(move |window| show_saved(&window, result));
-        check_saved_connection(weak, services);
+        check_saved_connection(ctx);
     });
 }
 
 /// Signs in with the saved settings and shows the result.
-fn check_saved_connection(weak: Weak<AppWindow>, services: Arc<Services>) {
-    let connection = services.connection.clone();
-    let _ = weak
-        .clone()
+fn check_saved_connection(ctx: Arc<Context>) {
+    let _ = ctx
+        .window
         .upgrade_in_event_loop(|window| show_checking(&window));
-    services.runtime.spawn(async move {
-        let result = connection.test_saved().await;
-        let _ = weak.upgrade_in_event_loop(move |window| show_connection_result(&window, result));
+    ctx.clone().services.runtime.spawn(async move {
+        let result = ctx.services.connection.test_saved().await;
+        let _ = ctx
+            .window
+            .upgrade_in_event_loop(move |window| show_connection_result(&window, result));
     });
 }
 
@@ -194,6 +179,9 @@ fn show_connection_result(window: &AppWindow, result: Result<Option<JiraUser>, C
         }
         Err(error) => (StatusKind::Failure, format!("Not connected. {error}")),
     };
+    window
+        .global::<ui::Board>()
+        .set_connected(kind == StatusKind::Success);
     window.set_connection_kind(kind);
     window.set_connection_message(message.into());
 }

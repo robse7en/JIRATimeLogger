@@ -5,6 +5,8 @@
 
 mod browser;
 mod secrets;
+mod single_instance;
 
 pub use browser::{SystemUrlOpener, UrlOpener};
 pub use secrets::KeyringSecretStore;
+pub use single_instance::{Claim, LocalSocketInstance, SingleInstance};

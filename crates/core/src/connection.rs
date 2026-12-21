@@ -1,10 +1,13 @@
 //! Saving the Jira connection settings and testing them.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
+use async_trait::async_trait;
 use thiserror::Error;
 
-use crate::jira::{ApiToken, JiraApi, JiraCredentials, JiraError, JiraUser, SiteUrl, TokenKind};
+use crate::jira::{
+    ApiToken, JiraApi, JiraCredentials, JiraError, JiraSession, JiraUser, SiteUrl, TokenKind,
+};
 use crate::secrets::{SecretError, SecretStore};
 use crate::store::{SettingsRepo, StoreError};
 
@@ -76,6 +79,28 @@ pub enum ConnectionError {
     /// The credential store failed.
     #[error(transparent)]
     Secret(#[from] SecretError),
+    /// The connection hasn't been saved yet.
+    #[error("Set up the Jira connection in Settings first.")]
+    NotSetUp,
+}
+
+/// A session for the saved connection, and the user it signs in as.
+#[derive(Debug, Clone)]
+pub struct SignedIn {
+    /// Where requests go, and how they're signed.
+    pub session: JiraSession,
+    /// The signed-in user.
+    pub user: JiraUser,
+}
+
+/// Provides a signed-in session for the saved connection.
+#[async_trait]
+pub trait SessionProvider: Send + Sync {
+    /// Signs in with the saved connection, reusing the last session while it works.
+    async fn signed_in(&self) -> Result<SignedIn, ConnectionError>;
+
+    /// Drops the cached session, for example after Jira stops accepting it.
+    fn forget(&self);
 }
 
 /// Saves and tests the Jira connection settings.
@@ -83,6 +108,8 @@ pub struct ConnectionService {
     settings: Arc<dyn SettingsRepo>,
     secrets: Arc<dyn SecretStore>,
     jira: Arc<dyn JiraApi>,
+    // Signing in with a scoped token costs a cloud ID lookup and a /myself call; keep the result.
+    cached: Mutex<Option<SignedIn>>,
 }
 
 impl ConnectionService {
@@ -96,6 +123,7 @@ impl ConnectionService {
             settings,
             secrets,
             jira,
+            cached: Mutex::new(None),
         }
     }
 
@@ -128,6 +156,7 @@ impl ConnectionService {
             (keys::EMAIL, &credentials.email),
             (keys::TOKEN_KIND, credentials.kind.as_str()),
         ])?;
+        self.forget();
         Ok(())
     }
 
@@ -142,17 +171,51 @@ impl ConnectionService {
     /// Signs in with the saved settings. Returns `None`, without calling Jira, if the
     /// connection hasn't been set up yet.
     pub async fn test_saved(&self) -> Result<Option<JiraUser>, ConnectionError> {
+        if self.saved_form()?.is_none() {
+            return Ok(None);
+        }
+        self.forget();
+        self.signed_in().await.map(|signed_in| Some(signed_in.user))
+    }
+}
+
+#[async_trait]
+impl SessionProvider for ConnectionService {
+    async fn signed_in(&self) -> Result<SignedIn, ConnectionError> {
+        if let Some(cached) = self
+            .cached
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+        {
+            return Ok(cached);
+        }
+        let form = self.saved_form()?.ok_or(ConnectionError::NotSetUp)?;
+        let credentials = self.validate(&form)?;
+        let session = self.jira.connect(&credentials).await?;
+        let user = self.jira.myself(&session).await?;
+        let signed_in = SignedIn { session, user };
+        *self.cached.lock().unwrap_or_else(PoisonError::into_inner) = Some(signed_in.clone());
+        Ok(signed_in)
+    }
+
+    fn forget(&self) {
+        *self.cached.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    }
+}
+
+impl ConnectionService {
+    fn saved_form(&self) -> Result<Option<ConnectionForm>, ConnectionError> {
         let saved = self.load()?;
         if saved.site_url.is_empty() || !saved.has_token {
             return Ok(None);
         }
-        let form = ConnectionForm {
+        Ok(Some(ConnectionForm {
             site_url: saved.site_url,
             email: saved.email,
             token_kind: saved.token_kind,
             token: None,
-        };
-        self.test(&form).await.map(Some)
+        }))
     }
 
     fn validate(&self, form: &ConnectionForm) -> Result<JiraCredentials, ConnectionError> {

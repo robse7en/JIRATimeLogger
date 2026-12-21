@@ -1,0 +1,146 @@
+// One issue on the task list.
+
+import { Button } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Chip, LinkButton, TimerButton } from "components.slint";
+import { Board, Category, TaskRow } from "state.slint";
+
+export component TaskRowView inherits Rectangle {
+    in property <TaskRow> task;
+
+    background: task.running ? Theme.running-row : Theme.card-background;
+    min-height: 60px;
+
+    HorizontalLayout {
+        padding-left: Theme.space-l;
+        padding-right: Theme.space-l;
+        padding-top: Theme.space-s;
+        padding-bottom: Theme.space-s;
+        spacing: Theme.space-m;
+        alignment: stretch;
+
+        VerticalLayout {
+            alignment: center;
+            TimerButton {
+                running: root.task.running;
+                label: (root.task.running ? "Stop timer on " : "Start timer on ") + root.task.key;
+                clicked => {
+                    Board.toggle(root.task.key);
+                }
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            HorizontalLayout {
+                spacing: Theme.space-s;
+                alignment: start;
+                LinkButton {
+                    text: root.task.key;
+                    font-size: Theme.font-label;
+                    font-weight: 600;
+                    accessible-label: "Open " + root.task.key + " in Jira";
+                    clicked => {
+                        Board.open-issue(root.task.key);
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    Chip {
+                        text: root.task.status;
+                        background: root.task.category == Category.done ? Theme.chip-done-background
+                            : root.task.category == Category.progress ? Theme.chip-progress-background
+                            : Theme.chip-todo-background;
+                        text-color: root.task.category == Category.done ? Theme.chip-done-text
+                            : root.task.category == Category.progress ? Theme.chip-progress-text
+                            : Theme.chip-todo-text;
+                    }
+                }
+
+                if root.task.running: Text {
+                    text: "● Running · " + root.task.elapsed;
+                    color: Theme.success;
+                    font-size: Theme.font-caption;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+            }
+
+            Text {
+                text: root.task.summary;
+                color: Theme.text-primary;
+                font-size: Theme.font-body;
+                overflow: elide;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            width: 80px;
+            Text {
+                text: "Today";
+                color: Theme.text-muted;
+                font-size: Theme.font-caption;
+                horizontal-alignment: right;
+            }
+
+            Text {
+                text: root.task.today;
+                color: Theme.text-primary;
+                font-size: Theme.font-body;
+                horizontal-alignment: right;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            width: 80px;
+            Text {
+                text: "Unposted";
+                color: Theme.text-muted;
+                font-size: Theme.font-caption;
+                horizontal-alignment: right;
+            }
+
+            Text {
+                text: root.task.unposted;
+                color: Theme.text-primary;
+                font-size: Theme.font-body;
+                font-weight: 600;
+                horizontal-alignment: right;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            Button {
+                text: "Log time…";
+                accessible-label: "Log time on " + root.task.key;
+                clicked => {
+                    Board.log-time(root.task.key);
+                }
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            Button {
+                text: "Hide";
+                accessible-label: "Hide " + root.task.key + " from the list";
+                clicked => {
+                    Board.hide(root.task.key);
+                }
+            }
+        }
+    }
+
+    // Divider between rows.
+    Rectangle {
+        y: 0;
+        height: 1px;
+        background: Theme.divider;
+    }
+}

@@ -1,0 +1,250 @@
+// Log time: post a timer's unposted time, or enter time by hand on any date.
+// Times are chosen with hour and minute pickers, so they can't be invalid.
+
+import { Button, ComboBox, DatePickerPopup, TextEdit } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { FieldHelp, FieldLabel, StatusKind, StatusLine } from "components.slint";
+import { LogTime } from "state.slint";
+import { DurationPicker, EstimateChoice, Pickers } from "time-pickers.slint";
+
+export component LogTimeDialog inherits Rectangle {
+    // The backdrop: dims the page and swallows clicks so nothing behind can change.
+    background: Theme.scrim;
+    TouchArea { }
+
+    forward-focus: keys;
+    init => {
+        first-field.focus();
+    }
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                LogTime.cancel();
+                return accept;
+            }
+            if event.modifiers.control && event.text == Key.Return {
+                LogTime.post();
+                return accept;
+            }
+            reject
+        }
+
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: Math.max(Theme.space-l, (parent.height - self.height) / 2);
+            width: Math.min(parent.width - 2 * Theme.space-l, 680px);
+            height: Math.min(parent.height - 2 * Theme.space-l, layout.preferred-height);
+            background: Theme.card-background;
+            border-radius: Theme.radius-card;
+            border-color: Theme.card-border;
+            border-width: 1px;
+            accessible-role: groupbox;
+            accessible-label: "Log time";
+
+            // A popup can't sit inside the conditional manual-entry fields, so it lives here.
+            date-picker := DatePickerPopup {
+                title: "Date worked";
+                date: LogTime.date;
+                accepted(date) => {
+                    LogTime.date = date;
+                    date-picker.close();
+                    LogTime.changed();
+                }
+                canceled => {
+                    date-picker.close();
+                }
+            }
+
+            layout := VerticalLayout {
+                padding: Theme.space-xl;
+                spacing: Theme.space-l;
+
+                Text {
+                    text: "Log time";
+                    font-size: Theme.font-heading;
+                    font-weight: 600;
+                    color: Theme.text-primary;
+                }
+
+                VerticalLayout {
+                    spacing: Theme.space-xs;
+                    FieldLabel {
+                        text: "Issue";
+                    }
+
+                    first-field := ComboBox {
+                        model: LogTime.issue-labels;
+                        current-index <=> LogTime.issue-index;
+                        accessible-label: "Issue";
+                        selected => {
+                            LogTime.issue-changed();
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: Theme.space-s;
+                    alignment: start;
+                    Button {
+                        text: (LogTime.manual ? "" : "✓ ") + LogTime.timer-label;
+                        primary: !LogTime.manual;
+                        enabled: LogTime.timer-available;
+                        clicked => {
+                            LogTime.manual = false;
+                            LogTime.issue-changed();
+                        }
+                    }
+
+                    Button {
+                        text: LogTime.manual ? "✓ Manual entry" : "Manual entry";
+                        primary: LogTime.manual;
+                        clicked => {
+                            LogTime.manual = true;
+                            LogTime.changed();
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    spacing: Theme.space-xs;
+                    FieldLabel {
+                        text: "Time spent";
+                    }
+
+                    DurationPicker {
+                        enabled: LogTime.manual || LogTime.timer-editable;
+                        changed => {
+                            LogTime.changed();
+                        }
+                    }
+
+                    if !LogTime.manual && !LogTime.timer-editable: FieldHelp {
+                        text: "This time spans more than one day, so it's posted as one worklog per day, as tracked.";
+                    }
+                }
+
+                if LogTime.manual: HorizontalLayout {
+                    spacing: Theme.space-xl;
+                    alignment: start;
+
+                    VerticalLayout {
+                        spacing: Theme.space-xs;
+                        FieldLabel {
+                            text: "Date";
+                        }
+
+                        Button {
+                            text: LogTime.date-label + "  ▾";
+                            accessible-label: "Date: " + LogTime.date-label + ". Choose a date";
+                            clicked => {
+                                date-picker.show();
+                            }
+                        }
+                    }
+
+                    VerticalLayout {
+                        spacing: Theme.space-xs;
+                        FieldLabel {
+                            text: "Started at (24-hour)";
+                        }
+
+                        HorizontalLayout {
+                            spacing: Theme.space-xs;
+                            ComboBox {
+                                width: 76px;
+                                model: Pickers.clock-hours;
+                                current-index <=> LogTime.start-hour;
+                                accessible-label: "Start hour";
+                                selected => {
+                                    LogTime.changed();
+                                }
+                            }
+
+                            Text {
+                                text: ":";
+                                color: Theme.text-secondary;
+                                vertical-alignment: center;
+                                accessible-role: none;
+                            }
+
+                            ComboBox {
+                                width: 76px;
+                                model: Pickers.minutes;
+                                current-index <=> LogTime.start-minute;
+                                accessible-label: "Start minute";
+                                selected => {
+                                    LogTime.changed();
+                                }
+                            }
+
+                            Button {
+                                text: "Now minus time spent";
+                                clicked => {
+                                    LogTime.start-now-minus();
+                                }
+                            }
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    spacing: Theme.space-xs;
+                    FieldLabel {
+                        text: "Comment (optional)";
+                    }
+
+                    TextEdit {
+                        text <=> LogTime.comment;
+                        min-height: 64px;
+                        wrap: word-wrap;
+                        accessible-label: "Comment";
+                    }
+                }
+
+                EstimateChoice { }
+
+                if LogTime.error != "": StatusLine {
+                    kind: StatusKind.failure;
+                    text: LogTime.error;
+                }
+
+                HorizontalLayout {
+                    spacing: Theme.space-s;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: LogTime.summary-line;
+                        color: Theme.text-muted;
+                        font-size: Theme.font-caption;
+                        wrap: word-wrap;
+                        vertical-alignment: center;
+                    }
+
+                    Button {
+                        text: "Cancel (Esc)";
+                        clicked => {
+                            LogTime.cancel();
+                        }
+                    }
+
+                    if LogTime.manual: Button {
+                        text: "Save as draft";
+                        enabled: !LogTime.busy;
+                        clicked => {
+                            LogTime.save-draft();
+                        }
+                    }
+
+                    Button {
+                        text: LogTime.busy ? "Posting…" : "Post to Jira (Ctrl+Enter)";
+                        primary: true;
+                        enabled: !LogTime.busy;
+                        clicked => {
+                            LogTime.post();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

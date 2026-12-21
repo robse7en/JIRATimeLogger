@@ -56,9 +56,105 @@ export component FieldHelp inherits Text {
     wrap: word-wrap;
 }
 
+// A small rounded label, such as an issue's status. The text carries the meaning; the colour
+// only groups.
+export component Chip inherits Rectangle {
+    in property <string> text;
+    in property <color> text-color;
+    border-radius: 10px;
+    height: 20px;
+    width: label.preferred-width + 16px;
+    label := Text {
+        text: root.text;
+        color: root.text-color;
+        font-size: Theme.font-caption;
+        vertical-alignment: center;
+        horizontal-alignment: center;
+    }
+}
+
+// The round start/stop button on a task row. Its label says what it does ("Start timer on
+// WEB-1"), and the glyph and colour change with it.
+export component TimerButton {
+    in property <bool> running;
+    in property <string> label;
+    callback clicked;
+
+    width: 36px;
+    height: 36px;
+    forward-focus: focus;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    Rectangle {
+        border-radius: self.height / 2;
+        background: root.running ? Theme.running-button : Theme.card-background;
+        border-width: 1px;
+        border-color: root.running ? Theme.running-button : Theme.accent;
+        // Drawn, not text: the UI font has no pause glyph.
+        if root.running: HorizontalLayout {
+            alignment: center;
+            spacing: 4px;
+            padding-top: 12px;
+            padding-bottom: 12px;
+            Rectangle {
+                width: 4px;
+                background: Theme.on-running-button;
+            }
+
+            Rectangle {
+                width: 4px;
+                background: Theme.on-running-button;
+            }
+        }
+        if !root.running: Path {
+            x: 14px;
+            y: 11px;
+            width: 11px;
+            height: 14px;
+            commands: "M 0 0 L 11 7 L 0 14 Z";
+            fill: Theme.accent;
+            accessible-role: none;
+        }
+    }
+
+    focus := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            focus.focus();
+            root.clicked();
+        }
+    }
+
+    if focus.has-focus: Rectangle {
+        x: -3px;
+        y: -3px;
+        width: parent.width + 6px;
+        height: parent.height + 6px;
+        border-width: 2px;
+        border-color: Theme.focus-ring;
+        border-radius: self.height / 2;
+    }
+}
+
 // A text-only button styled as a link. Tab focuses it; Enter or Space activates it.
 export component LinkButton {
     in property <string> text;
+    in property <length> font-size: Theme.font-caption;
+    in property <int> font-weight: 400;
     callback clicked;
 
     min-height: Theme.min-target;
@@ -75,7 +171,8 @@ export component LinkButton {
         Text {
             text: root.text;
             color: Theme.accent;
-            font-size: Theme.font-caption;
+            font-size: root.font-size;
+            font-weight: root.font-weight;
             vertical-alignment: center;
             accessible-role: none;
         }

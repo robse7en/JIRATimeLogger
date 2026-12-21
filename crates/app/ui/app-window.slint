@@ -4,13 +4,18 @@ import { Theme } from "theme.slint";
 import { StatusKind } from "components.slint";
 import { MainPage } from "main-page.slint";
 import { SettingsPage } from "settings-page.slint";
+import { Board, Category, FoundIssue, LogTime, Recovery, TaskRow } from "state.slint";
+import { LogTimeDialog } from "log-time-dialog.slint";
+import { RecoveryDialog } from "recovery-dialog.slint";
+import { AppTray, TrayTask } from "tray.slint";
 
-export { StatusKind }
+export { StatusKind, Board, Category, FoundIssue, LogTime, Recovery, TaskRow, AppTray, TrayTask }
 
 export enum Page { main, settings }
 
 export component AppWindow inherits Window {
     title: "JIRA Time Logger";
+    icon: @image-url("assets/tray-idle.png");
     preferred-width: 960px;
     preferred-height: 720px;
     min-width: 640px;
@@ -39,16 +44,28 @@ export component AppWindow inherits Window {
     callback save-connection();
     callback test-connection();
     callback open-token-page();
+    // Opens Log time for the running (or first) issue.
+    callback log-time();
 
-    if root.page == Page.main: MainPage {
+    // While a dialog is open the page is left out, so Tab can only reach the dialog.
+    property <bool> dialog-open: LogTime.open || Recovery.open;
+
+    if root.page == Page.main && !root.dialog-open: MainPage {
+        width: root.width;
+        height: root.height;
         connection-kind: root.connection-kind;
         connection-message: root.connection-message;
         open-settings => {
             root.page = Page.settings;
         }
+        log-time => {
+            root.log-time();
+        }
     }
 
-    if root.page == Page.settings: SettingsPage {
+    if root.page == Page.settings && !root.dialog-open: SettingsPage {
+        width: root.width;
+        height: root.height;
         site-url <=> root.site-url;
         email <=> root.email;
         token <=> root.token;
@@ -74,5 +91,15 @@ export component AppWindow inherits Window {
         back => {
             root.page = Page.main;
         }
+    }
+
+    if LogTime.open: LogTimeDialog {
+        width: root.width;
+        height: root.height;
+    }
+
+    if Recovery.open: RecoveryDialog {
+        width: root.width;
+        height: root.height;
     }
 }

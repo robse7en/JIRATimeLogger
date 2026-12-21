@@ -1,59 +1,303 @@
-// The main window. In phase 0 it shows the connection status; the task list arrives in phase 1.
+// The main window: today's totals, adding issues, the task list and the outbox status.
 
-import { Button } from "std-widgets.slint";
+import { Button, LineEdit, ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
-import { Card, StatusKind, StatusLine } from "components.slint";
+import { StatusKind, StatusLine } from "components.slint";
+import { Board } from "state.slint";
+import { TaskRowView } from "task-row.slint";
+
+// Today's total, the timer mode and the Log time button.
+component SummaryCard inherits Rectangle {
+    callback log-time();
+
+    background: Theme.card-background;
+    border-color: Theme.card-border;
+    border-width: 1px;
+    border-radius: Theme.radius-card;
+
+    HorizontalLayout {
+        padding: Theme.space-l;
+        spacing: Theme.space-xl;
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: Theme.space-xs;
+            alignment: center;
+            Text {
+                text: Board.day-label;
+                color: Theme.text-muted;
+                font-size: Theme.font-label;
+            }
+
+            HorizontalLayout {
+                spacing: Theme.space-m;
+                alignment: start;
+                Text {
+                    text: Board.today-total;
+                    color: Theme.text-primary;
+                    font-size: Theme.font-total;
+                    font-weight: 600;
+                    accessible-label: "Logged today: " + Board.today-total;
+                }
+
+                Text {
+                    text: Board.unposted-total + " unposted";
+                    color: Theme.text-muted;
+                    font-size: Theme.font-label;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            spacing: Theme.space-xs;
+            Text {
+                text: "Timer mode";
+                color: Theme.text-muted;
+                font-size: Theme.font-caption;
+            }
+
+            HorizontalLayout {
+                spacing: Theme.space-xs;
+                Button {
+                    text: Board.multiple-mode ? "Single" : "✓ Single";
+                    primary: !Board.multiple-mode;
+                    accessible-label: "Single timer mode: starting a timer stops the running one";
+                    clicked => {
+                        Board.set-multiple(false);
+                    }
+                }
+
+                Button {
+                    text: Board.multiple-mode ? "✓ Multiple" : "Multiple";
+                    primary: Board.multiple-mode;
+                    accessible-label: "Multiple timer mode: timers run side by side";
+                    clicked => {
+                        Board.set-multiple(true);
+                    }
+                }
+            }
+
+            if Board.mode-message != "": Text {
+                text: Board.mode-message;
+                color: Theme.danger;
+                font-size: Theme.font-caption;
+                wrap: word-wrap;
+                max-width: 220px;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            Button {
+                text: "Log time…";
+                primary: true;
+                clicked => {
+                    root.log-time();
+                }
+            }
+        }
+    }
+}
+
+// The add-issue box and its search results.
+component AddIssue {
+    callback focus-input();
+    focus-input => {
+        input.focus();
+    }
+
+    VerticalLayout {
+        spacing: Theme.space-s;
+
+        Text {
+            text: "Add issue";
+            color: Theme.text-secondary;
+            font-size: Theme.font-label;
+            font-weight: 600;
+        }
+
+        HorizontalLayout {
+            spacing: Theme.space-s;
+            input := LineEdit {
+                horizontal-stretch: 1;
+                placeholder-text: "Key, Jira link or search text (Ctrl+K)";
+                accessible-label: "Add issue: key, Jira link or search text";
+                text <=> Board.add-text;
+                enabled: !Board.adding;
+                accepted => {
+                    Board.add();
+                }
+            }
+
+            Button {
+                text: Board.adding ? "Adding…" : "Add";
+                enabled: !Board.adding && Board.add-text != "";
+                clicked => {
+                    Board.add();
+                }
+            }
+        }
+
+        if Board.add-message != "": StatusLine {
+            kind: Board.add-kind;
+            text: Board.add-message;
+        }
+
+        if Board.found.length > 0: Rectangle {
+            background: Theme.card-background;
+            border-color: Theme.card-border;
+            border-width: 1px;
+            border-radius: Theme.radius-card;
+            VerticalLayout {
+                padding: Theme.space-s;
+                spacing: Theme.space-xs;
+                HorizontalLayout {
+                    Text {
+                        horizontal-stretch: 1;
+                        text: "Choose an issue to add";
+                        color: Theme.text-muted;
+                        font-size: Theme.font-caption;
+                        vertical-alignment: center;
+                    }
+
+                    Button {
+                        text: "Close";
+                        clicked => {
+                            Board.clear-found();
+                        }
+                    }
+                }
+
+                for issue in Board.found: Button {
+                    text: issue.key + "  ·  " + issue.summary + "  (" + issue.status + ")";
+                    accessible-label: "Add " + issue.key + ": " + issue.summary;
+                    clicked => {
+                        Board.add-found(issue.key);
+                    }
+                }
+            }
+        }
+    }
+}
 
 export component MainPage inherits Rectangle {
     in property <StatusKind> connection-kind;
     in property <string> connection-message;
     callback open-settings();
+    callback log-time();
 
     background: Theme.window-background;
 
+    // Keys reach the shortcuts scope only once something on the page has focus.
     init => {
-        settings-button.focus();
+        shortcuts.focus();
     }
 
-    VerticalLayout {
-        padding: Theme.space-xl;
-        spacing: Theme.space-l;
-        alignment: start;
-
-        HorizontalLayout {
-            spacing: Theme.space-m;
-            Text {
-                text: "JIRA Time Logger";
-                font-size: Theme.font-heading;
-                font-weight: 600;
-                color: Theme.text-primary;
-                vertical-alignment: center;
+    // Ctrl+K jumps to the add-issue box from anywhere on the page.
+    shortcuts := FocusScope {
+        key-pressed(event) => {
+            if event.modifiers.control && (event.text == "k" || event.text == "K") {
+                add-issue.focus-input();
+                return accept;
             }
-
-            StatusLine {
-                horizontal-stretch: 1;
-                horizontal-alignment: right;
-                kind: root.connection-kind;
-                text: root.connection-message;
-            }
-
-            settings-button := Button {
-                text: "Settings";
-                clicked => {
-                    root.open-settings();
-                }
-            }
+            reject
         }
 
-        Card {
-            title: "No issues yet";
-            Text {
-                text: root.connection-kind == StatusKind.success
-                    ? "You're connected. Your issues and timers will appear here."
-                    : "Connect to your Jira site in Settings to get started.";
-                font-size: Theme.font-body;
-                color: Theme.text-secondary;
-                wrap: word-wrap;
+        VerticalLayout {
+            padding: Theme.space-xl;
+            padding-bottom: 0;
+            spacing: Theme.space-l;
+
+            SummaryCard {
+                log-time => {
+                    root.log-time();
+                }
+            }
+
+            add-issue := AddIssue { }
+
+            if Board.rows.length == 0: Rectangle {
+                background: Theme.card-background;
+                border-color: Theme.card-border;
+                border-width: 1px;
+                border-radius: Theme.radius-card;
+                min-height: 80px;
+                Text {
+                    text: Board.connected
+                        ? "No issues yet. Add one above by its key, a Jira link, or search text."
+                        : "Connect to your Jira site in Settings, then add an issue above.";
+                    color: Theme.text-secondary;
+                    font-size: Theme.font-body;
+                    wrap: word-wrap;
+                    horizontal-alignment: center;
+                }
+            }
+
+            if Board.rows.length > 0: ScrollView {
+                vertical-stretch: 1;
+                // Keeps the card as tall as its rows instead of filling the view.
+                VerticalLayout {
+                    alignment: start;
+                    Rectangle {
+                        background: Theme.card-background;
+                        border-color: Theme.card-border;
+                        border-width: 1px;
+                        border-radius: Theme.radius-card;
+                        clip: true;
+                        VerticalLayout {
+                            for item in Board.rows: TaskRowView {
+                                task: item;
+                            }
+                        }
+                    }
+                }
+            }
+
+            if Board.rows.length == 0: Rectangle {
+                vertical-stretch: 1;
+            }
+
+            // Status bar: outbox, connection, settings.
+            HorizontalLayout {
+                height: 40px;
+                spacing: Theme.space-m;
+                StatusLine {
+                    kind: Board.outbox-kind;
+                    text: Board.outbox-message;
+                    wrap: no-wrap;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+
+                if Board.outbox-can-retry: VerticalLayout {
+                    alignment: center;
+                    Button {
+                        text: "Retry now";
+                        clicked => {
+                            Board.retry();
+                        }
+                    }
+                }
+
+                StatusLine {
+                    kind: root.connection-kind;
+                    text: root.connection-message;
+                    wrap: no-wrap;
+                    overflow: elide;
+                    horizontal-alignment: right;
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    Button {
+                        text: "Settings";
+                        clicked => {
+                            root.open-settings();
+                        }
+                    }
+                }
             }
         }
     }

@@ -15,11 +15,15 @@ jtl-platform = { path = "crates/platform" }
 
 anyhow = "1.0"
 async-trait = "0.1"
+# UTC instants, local-day boundaries and the worklog `started` offset.
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 directories = "6.0"
+# Single instance: a second launch asks the first, over a local socket, to show its window.
+interprocess = "2.4"
 keyring = "4.2"
 open = "5.3"
-# rustls (default TLS for reqwest 0.13) plus JSON bodies. No OpenSSL.
-reqwest = { version = "0.13", features = ["json"] }
+# rustls (default TLS for reqwest 0.13) plus JSON bodies and query strings. No OpenSSL.
+reqwest = { version = "0.13", features = ["json", "query"] }
 # rusqlite_migration 2.9 is built against rusqlite 0.43; a newer rusqlite would pull a second libsqlite3-sys.
 rusqlite = { version = "0.43", features = ["bundled"] }
 rusqlite_migration = "2.9"
@@ -28,10 +32,14 @@ serde_json = "1.0"
 slint = "1.19"
 slint-build = "1.19"
 thiserror = "2.0"
-tokio = { version = "1.55", features = ["rt-multi-thread", "macros", "time"] }
+tokio = { version = "1.55", features = ["rt-multi-thread", "macros", "time", "sync"] }
 url = "2.5"
+# Worklog IDs: assigned locally before posting, so a retry can never create a second record.
+uuid = { version = "1.29", features = ["v4"] }
 
 # Test-only
+# Real IANA zones, so daylight-saving tests use real transition dates.
+chrono-tz = "0.10"
 tempfile = "3.27"
 wiremock = "0.6"
 
