@@ -64,7 +64,12 @@ Logging time in the Jira web UI is slow, and it's easy to forget until the end o
 
 ## Quick start
 
-There's no released installer yet. Build it from source:
+**Download:** get `jira-time-logger-v0.1.0-windows-x64.exe` from the
+[latest release](https://github.com/robse7en/JIRATimeLogger/releases/latest) and run it. There's no
+installer yet. The exe isn't code-signed, so Windows SmartScreen may warn you the first time: choose
+**More info**, then **Run anyway**.
+
+**Or build it from source:**
 
 ```sh
 git clone https://github.com/robse7en/JIRATimeLogger.git
