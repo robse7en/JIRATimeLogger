@@ -10,8 +10,10 @@ mod connection;
 mod log_time;
 mod log_time_summary;
 mod recovery;
+mod suggest;
 mod tray;
 
+use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -58,6 +60,8 @@ pub struct Context {
     board: Mutex<Option<board::Snapshot>>,
     log_time: Mutex<log_time::Draft>,
     interruption: Mutex<Option<Interruption>>,
+    /// The current round of add-issue suggestions; a reply from an older round is dropped.
+    suggest_round: AtomicU64,
 }
 
 impl Context {
@@ -103,10 +107,12 @@ pub fn attach(
         board: Mutex::new(None),
         log_time: Mutex::new(log_time::Draft::default()),
         interruption: Mutex::new(None),
+        suggest_round: AtomicU64::new(0),
     });
     connection::attach(window, &ctx);
     board::attach(window, &ctx);
     add_issue::attach(window, &ctx);
+    suggest::attach(window, &ctx);
     log_time::attach(window, &ctx);
     recovery::attach(window, &ctx, interruption);
     tray::attach(tray, &ctx);

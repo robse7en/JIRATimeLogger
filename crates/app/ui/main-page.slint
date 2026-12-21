@@ -1,9 +1,10 @@
 // The main window: today's totals, adding issues, the task list and the outbox status.
 
-import { Button, LineEdit, ScrollView } from "std-widgets.slint";
+import { Button, ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { StatusKind, StatusLine } from "components.slint";
 import { Board } from "state.slint";
+import { AddIssue } from "add-issue.slint";
 import { TaskRowView } from "task-row.slint";
 
 // Today's total, the timer mode and the Log time button.
@@ -102,86 +103,6 @@ component SummaryCard inherits Rectangle {
 }
 
 // The add-issue box and its search results.
-component AddIssue {
-    callback focus-input();
-    focus-input => {
-        input.focus();
-    }
-
-    VerticalLayout {
-        spacing: Theme.space-s;
-
-        Text {
-            text: "Add issue";
-            color: Theme.text-secondary;
-            font-size: Theme.font-label;
-            font-weight: 600;
-        }
-
-        HorizontalLayout {
-            spacing: Theme.space-s;
-            input := LineEdit {
-                horizontal-stretch: 1;
-                placeholder-text: "Key, Jira link or search text (Ctrl+K)";
-                accessible-label: "Add issue: key, Jira link or search text";
-                text <=> Board.add-text;
-                enabled: !Board.adding;
-                accepted => {
-                    Board.add();
-                }
-            }
-
-            Button {
-                text: Board.adding ? "Adding…" : "Add";
-                enabled: !Board.adding && Board.add-text != "";
-                clicked => {
-                    Board.add();
-                }
-            }
-        }
-
-        if Board.add-message != "": StatusLine {
-            kind: Board.add-kind;
-            text: Board.add-message;
-        }
-
-        if Board.found.length > 0: Rectangle {
-            background: Theme.card-background;
-            border-color: Theme.card-border;
-            border-width: 1px;
-            border-radius: Theme.radius-card;
-            VerticalLayout {
-                padding: Theme.space-s;
-                spacing: Theme.space-xs;
-                HorizontalLayout {
-                    Text {
-                        horizontal-stretch: 1;
-                        text: "Choose an issue to add";
-                        color: Theme.text-muted;
-                        font-size: Theme.font-caption;
-                        vertical-alignment: center;
-                    }
-
-                    Button {
-                        text: "Close";
-                        clicked => {
-                            Board.clear-found();
-                        }
-                    }
-                }
-
-                for issue in Board.found: Button {
-                    text: issue.key + "  ·  " + issue.summary + "  (" + issue.status + ")";
-                    accessible-label: "Add " + issue.key + ": " + issue.summary;
-                    clicked => {
-                        Board.add-found(issue.key);
-                    }
-                }
-            }
-        }
-    }
-}
-
 export component MainPage inherits Rectangle {
     in property <StatusKind> connection-kind;
     in property <string> connection-message;
@@ -216,7 +137,10 @@ export component MainPage inherits Rectangle {
                 }
             }
 
-            add-issue := AddIssue { }
+            // Above the rows, so its suggestion list draws over them.
+            add-issue := AddIssue {
+                z: 1;
+            }
 
             if Board.rows.length == 0: Rectangle {
                 background: Theme.card-background;

@@ -6,8 +6,8 @@ use jtl_core::issue_key::IssueKey;
 use jtl_core::tracking::model::Task;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
-use super::Context;
 use super::board::{notice, refresh};
+use super::{Context, suggest};
 use crate::ui::{self, AppWindow, StatusKind};
 
 pub(super) fn attach(window: &AppWindow, ctx: &Arc<Context>) {
@@ -41,6 +41,8 @@ fn add_from_text(ctx: &Arc<Context>) {
 }
 
 fn search(ctx: &Arc<Context>, window: &AppWindow, text: String) {
+    // This search replaces any suggestion still on its way.
+    suggest::cancel(ctx);
     window.global::<ui::Board>().set_adding(true);
     notice(window, StatusKind::Pending, "Searching Jira…");
     let ctx = ctx.clone();
@@ -74,7 +76,7 @@ fn search(ctx: &Arc<Context>, window: &AppWindow, text: String) {
     });
 }
 
-fn found_issue(task: &Task) -> ui::FoundIssue {
+pub(super) fn found_issue(task: &Task) -> ui::FoundIssue {
     ui::FoundIssue {
         key: task.key.as_str().into(),
         summary: task.summary.as_str().into(),
@@ -86,6 +88,8 @@ fn add_key(ctx: &Arc<Context>, key: &str) {
     let (Some(window), Some(key)) = (ctx.window.upgrade(), IssueKey::parse(key)) else {
         return;
     };
+    // A late suggestion must not reopen the list once the issue is added.
+    suggest::cancel(ctx);
     window.global::<ui::Board>().set_adding(true);
     notice(&window, StatusKind::Pending, format!("Adding {key}…"));
     let ctx = ctx.clone();
@@ -114,6 +118,7 @@ fn add_key(ctx: &Arc<Context>, key: &str) {
 }
 
 fn clear_found(ctx: &Context) {
+    suggest::cancel(ctx);
     if let Some(window) = ctx.window.upgrade() {
         window.global::<ui::Board>().set_found(ModelRc::default());
     }

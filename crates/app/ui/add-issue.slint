@@ -1,0 +1,231 @@
+// The add-issue box, with suggestions while typing.
+
+import { Button, LineEdit, ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { StatusLine } from "components.slint";
+import { Board, FoundIssue } from "state.slint";
+
+// One suggestion under the add-issue box. The highlighted row also gets an accent bar, so the
+// state isn't shown by colour alone.
+component SuggestionRow inherits Rectangle {
+    in property <FoundIssue> issue;
+    in property <bool> highlighted;
+    callback chosen();
+    callback hovered();
+
+    background: root.highlighted ? Theme.suggestion-highlight : transparent;
+    border-radius: 4px;
+    accessible-role: button;
+    accessible-label: "Add " + root.issue.key + ": " + root.issue.summary;
+    accessible-action-default => {
+        root.chosen();
+    }
+
+    Rectangle {
+        x: 0;
+        y: 4px;
+        width: 3px;
+        height: parent.height - 8px;
+        border-radius: 1.5px;
+        background: root.highlighted ? Theme.accent : transparent;
+    }
+
+    HorizontalLayout {
+        padding-left: Theme.space-m;
+        padding-right: Theme.space-s;
+        spacing: Theme.space-s;
+        Text {
+            text: root.issue.key;
+            color: Theme.text-primary;
+            font-size: Theme.font-body;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+
+        Text {
+            horizontal-stretch: 1;
+            text: root.issue.summary;
+            color: Theme.text-primary;
+            font-size: Theme.font-body;
+            overflow: elide;
+            vertical-alignment: center;
+        }
+
+        Text {
+            text: root.issue.status;
+            color: Theme.text-muted;
+            font-size: Theme.font-caption;
+            vertical-alignment: center;
+        }
+    }
+
+    TouchArea {
+        clicked => {
+            root.chosen();
+        }
+        changed has-hover => {
+            if self.has-hover {
+                root.hovered();
+            }
+        }
+    }
+}
+
+// The add-issue box. Typing shows matching issues in a list over the page; arrow keys pick one,
+// Enter adds it, Esc closes the list.
+export component AddIssue inherits Rectangle {
+    callback focus-input();
+    focus-input => {
+        input.focus();
+    }
+
+    // The suggestion picked with the arrow keys or the mouse; -1 while none is.
+    property <int> highlighted: -1;
+    property <[FoundIssue]> found: Board.found;
+    changed found => {
+        root.highlighted = -1;
+        root.list-top = 0;
+    }
+    property <length> row-height: 32px;
+    property <length> list-height: min(Board.found.length, 6) * root.row-height;
+    // How far the suggestion list is scrolled (zero or negative, as ScrollView counts it).
+    property <length> list-top;
+
+    function choose(index: int) {
+        Board.add-found(Board.found[index].key);
+    }
+
+    // Moves the highlight and scrolls the list so the highlighted row stays in view.
+    function step(by: int) {
+        root.highlighted = max(0, min(Board.found.length - 1, root.highlighted + by));
+        let row-top = root.highlighted * root.row-height;
+        if row-top < -root.list-top {
+            root.list-top = -row-top;
+        } else if row-top + root.row-height > root.list-height - root.list-top {
+            root.list-top = root.list-height - row-top - root.row-height;
+        }
+    }
+
+    VerticalLayout {
+        spacing: Theme.space-s;
+
+        Text {
+            text: "Add issue";
+            color: Theme.text-secondary;
+            font-size: Theme.font-label;
+            font-weight: 600;
+        }
+
+        input-row := HorizontalLayout {
+            spacing: Theme.space-s;
+            input := LineEdit {
+                horizontal-stretch: 1;
+                placeholder-text: "Key, Jira link or search text (Ctrl+K)";
+                accessible-label: "Add issue: key, Jira link or search text";
+                text <=> Board.add-text;
+                enabled: !Board.adding;
+                edited(text) => {
+                    Board.add-edited(text);
+                }
+                key-pressed(event) => {
+                    if Board.found.length == 0 {
+                        return reject;
+                    }
+                    if event.text == Key.DownArrow {
+                        root.step(1);
+                        return accept;
+                    }
+                    if event.text == Key.UpArrow {
+                        root.step(-1);
+                        return accept;
+                    }
+                    if event.text == Key.Escape {
+                        Board.clear-found();
+                        return accept;
+                    }
+                    if event.text == Key.Return && root.highlighted >= 0 {
+                        root.choose(root.highlighted);
+                        return accept;
+                    }
+                    reject
+                }
+                accepted => {
+                    Board.add();
+                }
+            }
+
+            Button {
+                text: Board.adding ? "Adding…" : "Add";
+                enabled: !Board.adding && Board.add-text != "";
+                clicked => {
+                    Board.add();
+                }
+            }
+        }
+
+        if Board.add-message != "": StatusLine {
+            kind: Board.add-kind;
+            text: Board.add-message;
+        }
+    }
+
+    // Drawn over the rows below; MainPage gives this box a higher z.
+    if Board.found.length > 0: Rectangle {
+        // A layout's children are placed relative to that layout, so position from the row.
+        x: input-row.x;
+        y: input-row.y + input-row.height + 2px;
+        width: input-row.width;
+        height: suggestions.preferred-height;
+        background: Theme.card-background;
+        border-color: Theme.card-border;
+        border-width: 1px;
+        border-radius: Theme.radius-card;
+        drop-shadow-blur: 12px;
+        drop-shadow-offset-y: 4px;
+        drop-shadow-color: Theme.scrim;
+
+        // Swallows clicks between rows so they don't reach the page underneath.
+        TouchArea { }
+
+        suggestions := VerticalLayout {
+            padding: Theme.space-xs;
+            spacing: Theme.space-xs;
+            HorizontalLayout {
+                padding-left: Theme.space-s;
+                Text {
+                    horizontal-stretch: 1;
+                    text: "↑ ↓ to choose · Enter to add · Esc to close";
+                    color: Theme.text-muted;
+                    font-size: Theme.font-caption;
+                    vertical-alignment: center;
+                }
+
+                Button {
+                    text: "Close";
+                    clicked => {
+                        Board.clear-found();
+                    }
+                }
+            }
+
+            ScrollView {
+                height: root.list-height;
+                content-y <=> root.list-top;
+                VerticalLayout {
+                    alignment: start;
+                    for issue[index] in Board.found: SuggestionRow {
+                        height: root.row-height;
+                        issue: issue;
+                        highlighted: index == root.highlighted;
+                        hovered => {
+                            root.highlighted = index;
+                        }
+                        chosen => {
+                            root.choose(index);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

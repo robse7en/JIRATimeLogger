@@ -48,6 +48,8 @@ export global Board {
     callback add();
     callback add-found(key: string);
     callback clear-found();
+    // The add-issue text changed by typing; suggestions follow after a pause.
+    callback add-edited(text: string);
     callback toggle(key: string);
     callback hide(key: string);
     callback open-issue(key: string);

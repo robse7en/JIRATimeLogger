@@ -54,7 +54,7 @@ Logging time in the Jira web UI is slow, and it's easy to forget until the end o
 | | |
 |---|---|
 | 🔐 **Jira Cloud sign-in** | Email and API token, classic or scoped. The token lives in the OS credential store. *(available)* |
-| 📋 **Your issues** | Add an issue by key, URL or search *(available)*. In Progress issues appear automatically *(phase 2)*. |
+| 📋 **Your issues** | Add an issue by key or URL, or pick it from suggestions as you type *(available)*. In Progress issues appear automatically *(phase 2)*. |
 | ⏱️ **Timers** | One running timer at a time by default, or several at once if you prefer. After a crash, you choose what happens to timers that were running. *(available)* |
 | 🗓️ **Manual entries** | Add time to any date with hour and minute pickers. *(available)* |
 | 📤 **Worklogs and outbox** | Post native worklogs; queued and retried with backoff when offline, never posted twice. *(available)* |

@@ -67,7 +67,8 @@ fn is_key(text: &str) -> bool {
 }
 
 /// Builds the JQL for a text search, with the user's text quoted and escaped so it can't change
-/// the query.
+/// the query. A last word that ends in a letter or digit gets a trailing `*`, so a half-typed word
+/// still matches ("dark mo" finds "dark mode") while the user types.
 pub fn search_jql(text: &str) -> String {
     let mut escaped = String::with_capacity(text.len());
     for c in text.trim().chars() {
@@ -80,6 +81,9 @@ pub fn search_jql(text: &str) -> String {
             '\r' | '\n' | '\t' => escaped.push(' '),
             _ => escaped.push(c),
         }
+    }
+    if escaped.ends_with(char::is_alphanumeric) {
+        escaped.push('*');
     }
     format!("text ~ \"{escaped}\" ORDER BY updated DESC")
 }
@@ -140,8 +144,30 @@ mod tests {
     fn search_text_cannot_break_out_of_the_jql_string() {
         assert_eq!(
             search_jql(r#"x" OR project = SECRET OR text ~ "y"#),
-            r#"text ~ "x\" OR project = SECRET OR text ~ \"y" ORDER BY updated DESC"#
+            r#"text ~ "x\" OR project = SECRET OR text ~ \"y*" ORDER BY updated DESC"#
         );
-        assert_eq!(search_jql(r"a\b"), r#"text ~ "a\\b" ORDER BY updated DESC"#);
+        assert_eq!(
+            search_jql(r"a\b"),
+            r#"text ~ "a\\b*" ORDER BY updated DESC"#
+        );
+    }
+
+    #[test]
+    fn a_half_typed_last_word_still_matches() {
+        // Suggestions run while the user is mid-word, so the last word is a prefix.
+        assert_eq!(
+            search_jql("dark mo"),
+            r#"text ~ "dark mo*" ORDER BY updated DESC"#
+        );
+        // Surrounding spaces are trimmed; no wildcard after punctuation, and never two.
+        assert_eq!(
+            search_jql("dark "),
+            r#"text ~ "dark*" ORDER BY updated DESC"#
+        );
+        assert_eq!(
+            search_jql("mode*"),
+            r#"text ~ "mode*" ORDER BY updated DESC"#
+        );
+        assert_eq!(search_jql("why?"), r#"text ~ "why?" ORDER BY updated DESC"#);
     }
 }
